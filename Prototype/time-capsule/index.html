@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>副屏 · 时间胶囊原型</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body { height: 100%; margin: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+    color: #fff;
+    background:
+      radial-gradient(120% 100% at 20% 0%, #3d4a63 0%, #1d2330 55%, #12151c 100%);
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 24px;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .app { display: flex; gap: 26px; align-items: flex-start; }
+
+  /* ================= 副屏窗口 ================= */
+  .screen-wrap { display: flex; flex-direction: column; gap: 12px; flex: 0 0 auto; }
+
+  body.still * { transition: none !important; animation: none !important; }
+
+  .screen {
+    width: 980px; height: 600px;
+    border-radius: 20px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    background: radial-gradient(120% 90% at 50% 0%, var(--bg) 0%, var(--bg2) 100%);
+    color: var(--ink);
+    box-shadow: 0 30px 60px -24px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.06);
+    transition: background .35s ease, color .35s ease;
+  }
+  .screen[data-theme="light"] {
+    --bg:#ece8e1; --bg2:#e4dfd6; --ink:#1c1b19; --dim:#6f6a62; --dim2:#97918a;
+    --card:#fbf9f4; --card-line:rgba(0,0,0,.10);
+    --ring1:#f8f7f2; --ring2:#e0e2da; --accent:#c8642a;
+  }
+  .screen[data-theme="dusk"] {
+    --bg:#3a3739; --bg2:#302d2f; --ink:#f2efea; --dim:#aba6a0; --dim2:#7d7873;
+    --card:rgba(255,255,255,.055); --card-line:rgba(255,255,255,.14);
+    --ring1:#4b4648; --ring2:#2b282a; --accent:#e8a34a;
+  }
+  .screen[data-theme="pets"] {
+    --bg:#000; --bg2:#08080a; --ink:#ffffff; --dim:#8e8e93; --dim2:#5b5b60;
+    --card:rgba(255,255,255,.045); --card-line:rgba(255,255,255,.10);
+    --ring1:#f8f7f2; --ring2:#e0e2da; --accent:#ff9f0a;
+  }
+  .screen[data-theme="dark"] {
+    --bg:#2b292b; --bg2:#232123; --ink:#ece9e4; --dim:#9d9892; --dim2:#726d69;
+    --card:rgba(255,255,255,.045); --card-line:rgba(255,255,255,.12);
+    --ring1:#3d3a3c; --ring2:#232122; --accent:#c9a86a;
+  }
+
+  /* 三栏 + 底部胶囊 */
+  .stage {
+    --dock: 120px;
+    height: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr) var(--dock);
+    gap: 12px;
+  }
+  .col { display: flex; flex-direction: column; gap: 12px; min-height: 0; min-width: 0; }
+  .col-clock, .col-cal { grid-row: 1; }
+  .col-clock { grid-column: 1; }
+  .col-cal { grid-column: 2; }
+  .col-wx { grid-column: 3; grid-row: 1 / span 2; }
+
+  .stage[data-mode="pets"] .col-clock,
+  .stage[data-mode="pets"] .col-cal { grid-row: 1 / span 2; }
+  .stage[data-mode="pets"] .capsule { display: none; }
+  .stage[data-mode="capsule"] .dock { display: none; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-line);
+    border-radius: 16px;
+    min-height: 0; min-width: 0;
+    padding: 14px 16px;
+    display: flex; flex-direction: column;
+    transition: background .35s ease, border-color .35s ease;
+  }
+  .col .card:first-child { flex: 1 1 auto; }
+  .dock { flex: 0 0 var(--dock); height: var(--dock); }
+
+  /* ---- 时钟 ---- */
+  .clock-card { align-items: center; justify-content: center; gap: 8px; }
+  #dial { width: 100%; height: 100%; max-height: 320px; display: block; }
+  .clock-date { font-size: 13px; color: var(--dim); letter-spacing: .04em; }
+  .clock-date b { color: var(--ink); font-weight: 600; }
+
+  /* ---- 月历 ---- */
+  .cal-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; }
+  .cal-head .mon { font-size: 19px; font-weight: 600; letter-spacing: .02em; }
+  .cal-head .year { font-size: 12px; color: var(--dim2); }
+  .dow, .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+  .dow { font-size: 11px; color: var(--dim2); margin-bottom: 4px; }
+  .dow span, .cal-grid span {
+    display: flex; align-items: center; justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .cal-grid { flex: 1 1 auto; grid-auto-rows: 1fr; }
+  .cal-grid span { font-size: 13px; color: var(--ink); border-radius: 8px; }
+  .cal-grid span.dim { color: var(--dim2); opacity: .45; }
+  .cal-grid span.today { background: var(--ink); color: var(--bg); font-weight: 600; }
+
+  /* ---- 天气 ---- */
+  .wx-card { gap: 6px; }
+  .wx-kicker { font-size: 11px; letter-spacing: .16em; color: var(--dim2); }
+  .wx-hero { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
+  .wx-icon { font-size: 46px; line-height: 1; }
+  .wx-temp { font-size: 56px; font-weight: 300; letter-spacing: -.02em; }
+  .wx-feels { font-size: 13px; color: var(--dim); }
+  .wx-rule { height: 1px; background: var(--card-line); margin: 10px 0; }
+  .wx-hours { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); }
+  .wx-hour { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+  .wx-stats { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); }
+  .wx-stats div { display: flex; flex-direction: column; gap: 2px; }
+  .wx-stats b { color: var(--ink); font-weight: 500; font-size: 12px; }
+  .wx-days { display: flex; flex-direction: column; gap: 8px; margin-top: auto; font-size: 12px; }
+  .wx-day { display: flex; align-items: center; gap: 10px; color: var(--dim); }
+  .wx-day .d { width: 34px; }
+  .wx-day .bar { flex: 1; height: 4px; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--dim2)); opacity: .5; }
+
+  /* ---- 桌宠卡（pets 模式） ---- */
+  .pet-card { flex-direction: row; align-items: center; gap: 12px; }
+  .pet-svg { width: 56px; height: 56px; flex: 0 0 auto; animation: bob 1.6s ease-in-out infinite; }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+  .pet-name { font-size: 14px; font-weight: 600; }
+  .pet-sub { font-size: 11px; color: var(--dim); margin-top: 3px; }
+
+  /* ---- 倒计时卡（pets 模式） ---- */
+  .cd-card { flex-direction: column; justify-content: center; gap: 2px; }
+  .cd-label { font-size: 11px; color: var(--dim); letter-spacing: .08em; }
+  .cd-time { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+  .cd-meta { font-size: 11px; color: var(--dim2); }
+  .cd-bar { height: 3px; border-radius: 2px; background: var(--card-line); margin-top: 6px; overflow: hidden; }
+  .cd-bar i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+
+  /* ---- 时间胶囊 ---- */
+  .capsule {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+    padding: 9px;
+    border-radius: 999px;
+    background: linear-gradient(178deg, var(--ring1) 0%, var(--ring1) 42%, var(--ring2) 100%);
+    box-shadow:
+      0 14px 30px -14px rgba(0,0,0,.32),
+      0 3px 8px -4px rgba(0,0,0,.22),
+      inset 0 0 0 1.5px rgba(56,62,66,.30),
+      inset 0 0 0 3px rgba(255,255,255,.10),
+      inset 0 3px 7px rgba(0,0,0,.10);
+    min-width: 0; min-height: 0;
+    transition: background .6s ease;
+  }
+  #cv { display: block; width: 100%; height: 100%; border-radius: 999px; touch-action: none; cursor: grab; }
+  #cv:active { cursor: grabbing; }
+
+  /* ================= 原型控制条 ================= */
+  .proto {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 10px 14px; border-radius: 12px;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.10);
+    font-size: 12px; color: rgba(255,255,255,.72);
+  }
+  .proto .tag { font-size: 10px; letter-spacing: .1em; color: rgba(255,255,255,.4); }
+  .proto button {
+    font: inherit; color: #fff; background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.14); border-radius: 8px;
+    padding: 5px 12px; cursor: pointer;
+  }
+  .proto button:hover { background: rgba(255,255,255,.18); }
+  .proto select, .proto input[type="range"] {
+    font: inherit; color: #fff; background: rgba(255,255,255,.10);
+    border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 4px 6px;
+  }
+  .proto select option { color: #000; }
+  .proto input[type="range"] { width: 210px; padding: 0; border: 0; }
+  .proto .mono { font-variant-numeric: tabular-nums; color: #fff; min-width: 46px; display: inline-block; }
+  .proto #dbg { display: none; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .proto label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+  /* ================= 设置窗口 ================= */
+  .settings {
+    width: 400px; flex: 0 0 400px; height: 600px;
+    border-radius: 14px; overflow: hidden;
+    background: #f2f2f4; color: #1c1c1e;
+    display: flex; flex-direction: column;
+    box-shadow: 0 30px 60px -24px rgba(0,0,0,.65), 0 0 0 1px rgba(255,255,255,.10);
+    font-size: 12.5px;
+  }
+  .sm-titlebar {
+    height: 34px; display: flex; align-items: center; gap: 7px; padding: 0 12px;
+    background: linear-gradient(#e9e9ec, #e2e2e6); border-bottom: 1px solid #d3d3d8;
+  }
+  .sm-dot { width: 11px; height: 11px; border-radius: 50%; }
+  .sm-dot.r { background: #ff5f57; } .sm-dot.y { background: #febc2e; } .sm-dot.g { background: #28c840; }
+  .sm-titlebar span { margin-left: 8px; font-size: 12px; color: #6d6d72; }
+  .sm-body { flex: 1; display: flex; min-height: 0; }
+  .sm-side {
+    width: 112px; flex: 0 0 112px; padding: 10px 8px; background: #ebebef;
+    border-right: 1px solid #dcdce0; display: flex; flex-direction: column; gap: 2px;
+  }
+  .sm-side b { display: block; padding: 5px 8px; border-radius: 6px; font-weight: 400; color: #4a4a4f; }
+  .sm-side b.on { background: #d8d8de; color: #111; font-weight: 600; }
+  .sm-side b.mute { color: #a3a3a8; }
+  .sm-content { flex: 1; overflow-y: auto; padding: 16px 16px 24px; }
+  .sm-h1 { font-size: 15px; font-weight: 700; margin: 0 0 4px; }
+  .sm-h2 { font-size: 11px; font-weight: 600; letter-spacing: .06em; color: #86868b; margin: 14px 0 6px; }
+  .sm-group { background: #fff; border-radius: 9px; border: 1px solid #e2e2e6; overflow: hidden; }
+  .sm-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px; border-top: 1px solid #f0f0f2; }
+  .sm-row:first-child { border-top: 0; }
+  .sm-row .lbl { color: #1c1c1e; }
+  .sm-row .sub { font-size: 11px; color: #8a8a8f; margin-top: 2px; }
+  .sm-radio { display: flex; align-items: center; gap: 9px; padding: 8px 12px; border-top: 1px solid #f0f0f2; cursor: pointer; }
+  .sm-radio:first-child { border-top: 0; }
+  .sm-radio input { accent-color: #0a84ff; margin: 0; }
+  .sm-radio .t { font-weight: 500; }
+  .sm-radio .d { font-size: 11px; color: #8a8a8f; margin-top: 2px; }
+  .sm-radio.on { background: #f6f9ff; }
+  input[type="time"] {
+    font: inherit; border: 1px solid #d6d6dc; border-radius: 6px; padding: 1px 5px; font-size: 12px;
+    background: #fbfbfc; color: #1c1c1e; font-variant-numeric: tabular-nums;
+  }
+  .sm-btns { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid #f0f0f2; }
+  .sm-btns button {
+    font: inherit; padding: 5px 10px; border-radius: 7px; cursor: pointer;
+    background: #fff; border: 1px solid #d6d6dc; color: #1c1c1e;
+  }
+  .sm-btns button:hover { background: #f4f4f6; }
+  .sm-note { font-size: 11px; color: #8a8a8f; margin-top: 8px; line-height: 1.5; }
+  .sm-error { font-size: 11px; color: #d70015; margin-top: 8px; min-height: 14px; }
+  .sm-badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #ffe9d6; color: #a2500f; margin-left: 6px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ============ 副屏 ============ -->
+  <div class="screen-wrap">
+    <div class="screen" id="screen" data-theme="light">
+      <div class="stage" id="stage" data-mode="capsule">
+
+        <section class="col col-clock">
+          <div class="card clock-card">
+            <canvas id="dial"></canvas>
+            <div class="clock-date" id="clockDate">11月29日 <b>周六</b></div>
+          </div>
+          <div class="dock card pet-card">
+            <svg class="pet-svg" viewBox="0 0 32 32" aria-label="像素猫">
+              <rect x="7" y="5" width="4" height="5" fill="#f0c27a"/>
+              <rect x="21" y="5" width="4" height="5" fill="#f0c27a"/>
+              <rect x="6" y="8" width="20" height="13" rx="2" fill="#f0c27a"/>
+              <rect x="11" y="13" width="3" height="4" fill="#2b2b2b"/>
+              <rect x="18" y="13" width="3" height="4" fill="#2b2b2b"/>
+              <rect x="15" y="17" width="2" height="2" fill="#e08a8a"/>
+              <rect x="9" y="21" width="14" height="8" rx="2" fill="#e8b775"/>
+              <rect x="23" y="22" width="6" height="3" rx="1.5" fill="#f0c27a"/>
+            </svg>
+            <div>
+              <div class="pet-name">像素猫</div>
+              <div class="pet-sub">正在打盹 · 下午茶时间</div>
+            </div>
+          </div>
+        </section>
+
+        <section class="col col-cal">
+          <div class="card cal-card">
+            <div class="cal-head">
+              <span class="mon" id="calMon">11月</span>
+              <span class="year" id="calYear">2026</span>
+            </div>
+            <div class="dow"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+            <div class="cal-grid" id="calGrid"></div>
+          </div>
+          <div class="dock card cd-card">
+            <div class="cd-label">距下班</div>
+            <div class="cd-time" id="cdTime">--:--:--</div>
+            <div class="cd-meta" id="cdMeta">18:30 下班</div>
+            <div class="cd-bar"><i id="cdBar" style="width:0%"></i></div>
+          </div>
+        </section>
+
+        <section class="col col-wx">
+          <div class="card wx-card">
+            <div class="wx-kicker">WEATHER</div>
+            <div class="wx-hero">
+              <span class="wx-icon">☀️</span>
+              <span class="wx-temp">18°</span>
+            </div>
+            <div class="wx-feels" id="wxFeels">晴 · 体感 17° · 东南风 2 级</div>
+            <div class="wx-rule"></div>
+            <div class="wx-hours">
+              <div class="wx-hour"><span>现在</span><span>☀️</span><span>18°</span></div>
+              <div class="wx-hour"><span>15时</span><span>☀️</span><span>19°</span></div>
+              <div class="wx-hour"><span>16时</span><span>⛅️</span><span>18°</span></div>
+              <div class="wx-hour"><span>17时</span><span>☁️</span><span>16°</span></div>
+              <div class="wx-hour"><span>18时</span><span>🌙</span><span>14°</span></div>
+            </div>
+            <div class="wx-rule"></div>
+            <div class="wx-stats">
+              <div><span>湿度</span><b>42%</b></div>
+              <div><span>风速</span><b>2 级</b></div>
+              <div><span>日落</span><b>16:54</b></div>
+              <div><span>空气质量</span><b>良 58</b></div>
+            </div>
+            <div class="wx-rule"></div>
+            <div class="wx-days">
+              <div class="wx-day"><span class="d">明天</span><span>☀️</span><span class="bar"></span><span>6° / 19°</span></div>
+              <div class="wx-day"><span class="d">周一</span><span>⛅️</span><span class="bar"></span><span>5° / 16°</span></div>
+              <div class="wx-day"><span class="d">周二</span><span>🌧</span><span class="bar"></span><span>4° / 12°</span></div>
+              <div class="wx-day"><span class="d">周三</span><span>☁️</span><span class="bar"></span><span>3° / 11°</span></div>
+              <div class="wx-day"><span class="d">周四</span><span>☀️</span><span class="bar"></span><span>4° / 13°</span></div>
+            </div>
+          </div>
+        </section>
+
+        <div class="capsule" id="capsule">
+          <canvas id="cv"></canvas>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="proto">
+      <span class="tag">原型控制</span>
+      <button id="btnPlay">⏸ 暂停</button>
+      <select id="selSpeed">
+        <option value="15">15 秒 / 天（很快）</option>
+        <option value="45" selected>45 秒 / 天</option>
+        <option value="90">90 秒 / 天</option>
+        <option value="240">240 秒 / 天（慢）</option>
+      </select>
+      <input type="range" id="scrub" min="0" max="1439" value="540">
+      <span class="mono" id="scrubLabel">09:00</span>
+      <label><input type="checkbox" id="chkReal"> 跟随当前时间</label>
+      <span class="tag" id="dbg">dial --</span>
+      <label>胶囊高度
+        <select id="selDock">
+          <option value="120" selected>120（与卡片同高）</option>
+          <option value="150">150（+30）</option>
+          <option value="183">183（原生 3.4:1）</option>
+        </select>
+      </label>
+    </div>
+  </div>
+
+  <!-- ============ 设置 ============ -->
+  <div class="settings">
+    <div class="sm-titlebar">
+      <i class="sm-dot r"></i><i class="sm-dot y"></i><i class="sm-dot g"></i>
+      <span>MacAppControlDeck · 设置</span>
+    </div>
+    <div class="sm-body">
+      <div class="sm-side">
+        <b class="mute">通用</b>
+        <b class="mute">快捷键</b>
+        <b class="on">副屏</b>
+        <b class="mute">桌宠</b>
+        <b class="mute">天气</b>
+        <b class="mute">关于</b>
+      </div>
+      <div class="sm-content">
+        <h1 class="sm-h1">副屏显示</h1>
+        <p class="sm-note" style="margin-top:0">这是原型里的设置界面，用来确认交互和信息层级，最终会做成原生窗口。</p>
+
+        <div class="sm-h2">桌面模块</div>
+        <div class="sm-group">
+          <label class="sm-radio" id="radPets">
+            <input type="radio" name="scene" value="pets">
+            <span>
+              <span class="t">桌宠 + 下班倒计时</span>
+              <span class="d">时钟 / 月历下方各一张卡片，黑底玻璃风格（现状）</span>
+            </span>
+          </label>
+          <label class="sm-radio on" id="radCapsule">
+            <input type="radio" name="scene" value="capsule" checked>
+            <span>
+              <span class="t">时间胶囊 <span class="sm-badge">新</span></span>
+              <span class="d">左右两栏合并为一条胶囊，整窗随一天变色</span>
+            </span>
+          </label>
+        </div>
+
+        <div class="sm-h2">时间胶囊 · 作息时间</div>
+        <div class="sm-group" id="schedGroup">
+          <div class="sm-row"><span class="lbl">起床</span><input type="time" data-id="wake" value="08:30"></div>
+          <div class="sm-row"><span class="lbl">上班通勤</span><input type="time" data-id="commuteAM" value="09:30"></div>
+          <div class="sm-row"><span class="lbl">上午工作</span><input type="time" data-id="workAM" value="10:00"></div>
+          <div class="sm-row"><span class="lbl">午休</span><input type="time" data-id="lunch" value="12:00"></div>
+          <div class="sm-row"><span class="lbl">下午工作</span><input type="time" data-id="workPM" value="14:00"></div>
+          <div class="sm-row"><span class="lbl">下班通勤</span><input type="time" data-id="commutePM" value="21:00"></div>
+          <div class="sm-row"><span class="lbl">回家休息</span><input type="time" data-id="rest" value="21:30"></div>
+          <div class="sm-btns">
+            <button id="btnAlign">按上下班时间重新对齐</button>
+            <button id="btnReset">恢复默认</button>
+          </div>
+        </div>
+        <div class="sm-error" id="schedError"></div>
+        <p class="sm-note">顺序必须递增，每段至少 10 分钟；改完立刻生效，副屏不会闪。</p>
+
+        <div class="sm-h2">下班计时（对齐用）</div>
+        <div class="sm-group">
+          <div class="sm-row"><span class="lbl">上班时间</span><input type="time" id="inStart" value="09:00"></div>
+          <div class="sm-row"><span class="lbl">下班时间</span><input type="time" id="inEnd" value="18:30"></div>
+          <div class="sm-row">
+            <span class="lbl">显示下班倒计时</span>
+            <input type="checkbox" id="chkOffWork" checked>
+          </div>
+        </div>
+        <p class="sm-note">切到「时间胶囊」后，这一组只用于生成作息，不再显示倒计时卡片。</p>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script src="engine.js?v=4"></script>
+<script>
+(function () {
+  'use strict';
+
+  var $ = function (s) { return document.querySelector(s); };
+  var stage = $('#stage');
+  var screenEl = $('#screen');
+  var capsule = $('#capsule');
+  var cv = $('#cv');
+  var ctx = cv.getContext('2d');
+  var box = { x: 0, y: 0, w: 1, h: 1 };
+
+  var renderer = WDS.createRenderer({
+    makeCanvas: function (w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  });
+
+  var state = WDS.initialState();
+  state.t = WDS.tAt(9 * 60);
+  var lensX = state.lensTarget;
+  var playing = true;
+  var cycle = 45;          /* 秒 / 一整天 */
+  var dragging = false;
+  var followReal = false;
+  var lastTs = 0;
+  var lastMinuteTick = 0;
+
+  /* ---------------- 画布尺寸 ---------------- */
+  function fitCanvas() {
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) return;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    box = { x: 0, y: 0, w: w, h: h };
+  }
+  new ResizeObserver(fitCanvas).observe(capsule);
+  window.addEventListener('resize', fitCanvas);
+
+  /* ---------------- 阶段表 ---------------- */
+  var SCHED_ORDER = ['wake', 'commuteAM', 'workAM', 'lunch', 'workPM', 'commutePM', 'rest'];
+  var inputs = {};
+  SCHED_ORDER.forEach(function (id) { inputs[id] = document.querySelector('[data-id="' + id + '"]'); });
+
+  function toMin(v) {
+    var p = (v || '00:00').split(':');
+    return ((+p[0] || 0) * 60 + (+p[1] || 0)) % 1440;
+  }
+  function toText(m) {
+    m = ((Math.round(m) % 1440) + 1440) % 1440;
+    var h = Math.floor(m / 60), mm = m % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (mm < 10 ? '0' : '') + mm;
+  }
+
+  function applySchedule(quiet) {
+    var starts = {};
+    SCHED_ORDER.forEach(function (id) { starts[id] = toMin(inputs[id].value); });
+    var list = WDS.DEFAULT_SCHEDULE.map(function (d) {
+      return { id: d.id, name: d.name, scene: d.scene, lens: d.lens, bands: d.bands, start: starts[d.id] };
+    });
+    try {
+      WDS.setSchedule(list);
+      $('#schedError').textContent = '';
+      if (!quiet) { WDS.update(state); syncScrub(); }
+      return true;
+    } catch (e) {
+      $('#schedError').textContent = '⚠ ' + e.message;
+      return false;
+    }
+  }
+
+  SCHED_ORDER.forEach(function (id) {
+    inputs[id].addEventListener('change', function () { applySchedule(); });
+  });
+
+  $('#btnReset').addEventListener('click', function () {
+    var cfg = WDS.DEFAULT_SCHEDULE;
+    cfg.forEach(function (d) { inputs[d.id].value = toText(d.start); });
+    applySchedule();
+  });
+
+  $('#btnAlign').addEventListener('click', function () {
+    var s = toMin($('#inStart').value);
+    var e = toMin($('#inEnd').value);
+    var plan = {
+      wake: s - 90, commuteAM: s - 30, workAM: s, lunch: s + 150,
+      workPM: s + 270, commutePM: e - 30, rest: e
+    };
+    SCHED_ORDER.forEach(function (id) { inputs[id].value = toText(plan[id]); });
+    if (!applySchedule()) {
+      $('#schedError').textContent = '⚠ 这套上下班时间推不出合法作息（可能是跨夜班），请手动调整';
+    }
+  });
+
+  applySchedule(true);
+
+  /* ---------------- 时钟表盘 ---------------- */
+  var dial = $('#dial');
+  window.addEventListener('error', function (e) {
+    var d = document.getElementById('dbg');
+    if (d) { d.style.color = '#ff6b6b'; d.textContent = 'JS 错误: ' + e.message; }
+  });
+
+  function drawDial(minuteOfDay) {
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var w = dial.clientWidth, h = dial.clientHeight;
+    if (!w || !h) return;
+    if (dial.width !== Math.round(w * dpr)) { dial.width = Math.round(w * dpr); dial.height = Math.round(h * dpr); }
+    var g = dial.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, w, h);
+    var cs = getComputedStyle(screenEl);
+    var ink = cs.getPropertyValue('--ink').trim() || '#111';
+    var dim = cs.getPropertyValue('--dim2').trim() || '#999';
+    var r = Math.max(4, Math.min(w, h) / 2 - 6);
+    var cx = w / 2, cy = h / 2;
+    g.strokeStyle = ink; g.globalAlpha = .22; g.lineWidth = 1;
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.stroke();
+    g.globalAlpha = 1;
+    for (var i = 0; i < 60; i++) {
+      var a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+      var big = i % 5 === 0;
+      var r1 = r - (big ? 10 : 5), r2 = r - 1;
+      g.strokeStyle = ink; g.globalAlpha = big ? .55 : .18;
+      g.lineWidth = big ? 1.6 : 1;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      g.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+    var hh = (minuteOfDay / 60) % 12, mm = minuteOfDay % 60;
+    function hand(angle, len, width, color) {
+      g.strokeStyle = color; g.lineWidth = width; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(cx, cy);
+      g.lineTo(cx + Math.cos(angle) * len, cy + Math.sin(angle) * len);
+      g.stroke();
+    }
+    hand((hh / 12) * Math.PI * 2 - Math.PI / 2, r * .5, 3.4, ink);
+    hand((mm / 60) * Math.PI * 2 - Math.PI / 2, r * .74, 2.2, ink);
+    g.fillStyle = ink;
+    g.beginPath(); g.arc(cx, cy, 3, 0, Math.PI * 2); g.fill();
+  }
+
+  /* ---------------- 月历 ---------------- */
+  function buildCalendar() {
+    var now = new Date();
+    var y = now.getFullYear(), m = now.getMonth();
+    $('#calMon').textContent = (m + 1) + '月';
+    $('#calYear').textContent = y;
+    var first = new Date(y, m, 1).getDay();
+    var days = new Date(y, m + 1, 0).getDate();
+    var prevDays = new Date(y, m, 0).getDate();
+    var grid = $('#calGrid');
+    grid.innerHTML = '';
+    var cells = [];
+    for (var i = first - 1; i >= 0; i--) cells.push({ n: prevDays - i, dim: true });
+    for (var d = 1; d <= days; d++) cells.push({ n: d, today: d === now.getDate() });
+    while (cells.length % 7 !== 0 || cells.length < 35) cells.push({ n: cells.length - first - days + 1, dim: true });
+    cells.slice(0, 42).forEach(function (c) {
+      var s = document.createElement('span');
+      s.textContent = c.n;
+      if (c.dim) s.className = 'dim';
+      if (c.today) s.className = (s.className ? s.className + ' ' : '') + 'today';
+      grid.appendChild(s);
+    });
+  }
+  buildCalendar();
+  (function () {
+    var d = new Date();
+    var wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    $('#clockDate').innerHTML = (d.getMonth() + 1) + '月' + d.getDate() + '日 <b>' + wd + '</b>';
+  })();
+
+  /* ---------------- 倒计时（pets 模式） ---------------- */
+  function tickCountdown() {
+    var s = toMin($('#inStart').value), e = toMin($('#inEnd').value);
+    var now = (state.clock != null) ? state.clock : 0;
+    var overnight = e <= s;
+    var inWork = overnight ? (now >= s || now < e) : (now >= s && now < e);
+    $('#cdMeta').textContent = toText(e) + ' 下班';
+    if (!inWork) {
+      $('#cdTime').textContent = '已下班';
+      $('#cdBar').style.width = '100%';
+      return;
+    }
+    var total = overnight ? (1440 - s + e) : (e - s);
+    var elapsed = overnight ? ((now - s + 1440) % 1440) : (now - s);
+    var left = Math.max(0, total - elapsed);
+    var h = Math.floor(left / 60), m = Math.floor(left % 60), sec = Math.floor((left * 60) % 60);
+    $('#cdTime').textContent = (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (sec < 10 ? '0' : '') + sec;
+    $('#cdBar').style.width = Math.min(100, (elapsed / total) * 100).toFixed(1) + '%';
+  }
+  setInterval(tickCountdown, 1000);
+
+  /* ---------------- 主循环 ---------------- */
+  var scrub = $('#scrub');
+  var scrubLabel = $('#scrubLabel');
+
+  function syncScrub() {
+    if (document.activeElement === scrub) return;
+    var m = Math.round(((state.minutes || 0) % 1440 + 1440) % 1440);
+    scrub.value = m;
+    scrubLabel.textContent = WDS.clockText(m);
+  }
+
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    if (document.hidden) { lastTs = ts; return; }
+    if (!lastTs) lastTs = ts;
+    var dt = Math.min(0.12, (ts - lastTs) / 1000);
+    lastTs = ts;
+
+    if (followReal) {
+      var now = new Date();
+      var dayStart = WDS.getSchedule().dayStart;
+      var mins = ((now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60) - dayStart + 1440) % 1440;
+      state.t = WDS.tAt(mins);
+      if (ts - lastMinuteTick > 1000) { lastMinuteTick = ts; }
+    } else if (playing && !dragging) {
+      state.t = (state.t + dt / cycle) % 1;
+      state.animClock = (state.animClock || 0) + dt;
+    }
+    if (state.animClock == null) state.animClock = 0;
+
+    WDS.update(state);
+
+    /* 球位平滑：正常慢追随，拖动跟手；跨幕硬切不倒着滑 */
+    if (Math.abs(state.lensTarget - lensX) > 0.4) lensX = state.lensTarget;
+    else {
+      var k = dragging ? 0.55 : Math.min(1, dt / 0.12);
+      lensX += (state.lensTarget - lensX) * k;
+      if (Math.abs(state.lensTarget - lensX) < 0.0004) lensX = state.lensTarget;
+    }
+    state.lensX = lensX;
+
+    if (!lastThemeTick || ts - lastThemeTick > 200) {
+      lastThemeTick = ts;
+      screenEl.dataset.theme = (stage.dataset.mode === 'pets') ? 'pets' : state.theme;
+      var wi = document.querySelector('.wx-icon'), wf = document.getElementById('wxFeels');
+      if (wi) wi.textContent = state.theme === 'dark' ? '🌙' : (state.theme === 'dusk' ? '🌇' : '☀️');
+      if (wf) wf.textContent = state.theme === 'dark' ? '夜间 · 晴 · 微风' : (state.theme === 'dusk' ? '日落 · 晴 · 微风' : '晴 · 体感 17° · 东南风 2 级');
+      drawDial(Math.floor(state.clock || 0));
+      syncScrub();
+      tickCountdown();
+    }
+
+    /* 胶囊被隐藏时画布尺寸为 0，跳过绘制，避免引擎按 1×1 算出负半径 */
+    if (stage.dataset.mode === 'capsule' && box.w >= 8 && box.h >= 8) {
+      ctx.clearRect(0, 0, box.w, box.h);
+      try {
+        renderer.draw(ctx, state, box);
+      } catch (err) {
+        var d = document.getElementById('dbg');
+        if (d) { d.style.display = 'inline-block'; d.style.color = '#ff6b6b'; d.textContent = 'draw: ' + err.message; }
+      }
+    }
+  }
+  var lastThemeTick = 0;
+
+  requestAnimationFrame(frame);
+
+  /* ---------------- 拖动时间轴 ---------------- */
+  var dragStartX = 0, dragStartMin = 0;
+  cv.addEventListener('pointerdown', function (e) {
+    dragging = true;
+    followReal = false;
+    $('#chkReal').checked = false;
+    dragStartX = e.clientX;
+    dragStartMin = state.minutes || 0;
+    cv.setPointerCapture(e.pointerId);
+  });
+  cv.addEventListener('pointermove', function (e) {
+    if (!dragging) return;
+    var dmin = ((e.clientX - dragStartX) / Math.max(1, box.w)) * 700;
+    var m = ((dragStartMin + dmin) % 1440 + 1440) % 1440;
+    state.t = WDS.tAt(m);
+  });
+  cv.addEventListener('pointerup', function () { dragging = false; });
+  cv.addEventListener('pointercancel', function () { dragging = false; });
+
+  /* ---------------- 原型控制 ---------------- */
+  $('#btnPlay').addEventListener('click', function () {
+    playing = !playing;
+    followReal = false;
+    $('#chkReal').checked = false;
+    if (!playing) state.playing = false; else state.playing = true;
+    this.textContent = playing ? '⏸ 暂停' : '▶ 播放';
+  });
+  $('#selSpeed').addEventListener('change', function () { cycle = +this.value; });
+  scrub.addEventListener('input', function () {
+    followReal = false;
+    $('#chkReal').checked = false;
+    state.t = WDS.tAt(+this.value);
+    WDS.update(state);
+    scrubLabel.textContent = WDS.clockText(+this.value);
+  });
+  $('#chkReal').addEventListener('change', function () { followReal = this.checked; });
+  $('#selDock').addEventListener('change', function () {
+    stage.style.setProperty('--dock', this.value + 'px');
+    requestAnimationFrame(fitCanvas);
+  });
+
+  /* ---------------- 模式切换 ---------------- */
+  function setMode(mode) {
+    if (mode !== 'pets' && mode !== 'capsule') mode = 'capsule';
+    stage.dataset.mode = mode;
+    document.querySelectorAll('.sm-radio').forEach(function (el) {
+      el.classList.toggle('on', el.querySelector('input').value === mode);
+    });
+    requestAnimationFrame(fitCanvas);
+  }
+  document.querySelectorAll('input[name="scene"]').forEach(function (r) {
+    r.addEventListener('change', function () { setMode(this.value); });
+  });
+  document.querySelectorAll('.sm-radio').forEach(function (el) {
+    el.addEventListener('click', function () {
+      var input = el.querySelector('input');
+      input.checked = true;
+      setMode(input.value);
+    });
+  });
+
+  /* ---------------- URL 参数（方便直接对比状态） ----------------
+     ?mode=pets|capsule  ?dock=120|150|183  ?t=分钟  ?play=0 */
+  var qs = new URLSearchParams(location.search);
+  if (qs.get('still')) document.body.classList.add('still');
+  if (qs.get('mode')) setMode(qs.get('mode'));
+  if (qs.get('dock')) { stage.style.setProperty('--dock', qs.get('dock') + 'px'); $('#selDock').value = qs.get('dock'); }
+  if (qs.get('t')) { state.t = WDS.tAt(+qs.get('t')); WDS.update(state); }
+  if (qs.get('play') === '0') { playing = false; $('#btnPlay').textContent = '▶ 播放'; }
+
+  fitCanvas();
+})();
+</script>
+</body>
+</html>
