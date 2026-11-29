@@ -19,21 +19,24 @@
     --bg: #000;
     --bg-2: #0a0a0b;          /* 页面渐变第二色 */
     --ink: #fff;
-    --ink-92: var(--ink-92);
-    --ink-82: var(--ink-82);
+    --ink-92: rgba(255, 255, 255, .92);
+    --ink-82: rgba(255, 255, 255, .82);
     --muted: #8e8e93;
-    --ink-72: var(--ink-72);
-    --ink-38: var(--ink-38);
+    --ink-72: rgba(255, 255, 255, .72);
+    --ink-38: rgba(255, 255, 255, .38);
     --accent: #ff3b30;
     --second: #ff9f0a;
     /* 叠层：深色主题是白色微透，浅色主题换成黑色微透 */
-    --tint-1: var(--tint-1);
-    --tint-2: var(--tint-2);
+    --tint-1: rgba(255, 255, 255, .045);
+    --tint-2: rgba(255, 255, 255, .07);
     --tint-3: rgba(255, 255, 255, .10);
-    --tint-4: var(--tint-4);
-    --tint-5: var(--tint-5);
-    --tint-6: var(--tint-6);
-    --chrome-bg: var(--chrome-bg);
+    --tint-4: rgba(255, 255, 255, .12);
+    --tint-5: rgba(255, 255, 255, .14);
+    --tint-6: rgba(255, 255, 255, .16);
+    --chrome-bg: rgba(28, 28, 30, .88);
+    --frame-rgb: 255, 255, 255;
+    --ring-1: #f8f7f2;
+    --ring-2: #e0e2da;
   }
   /* ---- 浅色（胶囊模式白天）：只覆盖令牌，布局不动 ---- */
   #frame[data-theme="light"] {
@@ -54,6 +57,8 @@
     --tint-6: rgba(0, 0, 0, .12);
     --chrome-bg: rgba(250, 249, 246, .9);
     --frame-rgb: 0, 0, 0;
+    --ring-1: #f8f7f2;
+    --ring-2: #e0e2da;
   }
   #frame[data-theme="dusk"] {
     --bg: #3a3739;
@@ -64,6 +69,8 @@
     --muted: #aba6a0;
     --ink-72: rgba(242, 239, 234, .72);
     --ink-38: rgba(242, 239, 234, .38);
+    --ring-1: #4b4648;
+    --ring-2: #2b282a;
   }
   #frame[data-theme="dark"] {
     --bg: #2b292b;
@@ -74,6 +81,8 @@
     --muted: #9d9892;
     --ink-72: rgba(236, 233, 228, .72);
     --ink-38: rgba(236, 233, 228, .38);
+    --ring-1: #3d3a3c;
+    --ring-2: #232122;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -92,6 +101,8 @@
   }
   #frame {
     --scale: 1;
+    background: var(--bg);
+    background-image: radial-gradient(120% 90% at 50% 0%, var(--bg) 0%, var(--bg-2) 100%);
     --dock-h: 120px;
     --u: calc(clamp(3.2px, 1.55vmin, 6.4px) * var(--scale));
     /* 视口内边距：Mac 端可分别设置上 / 右 / 下 / 左，默认 0 即铺满视口。
@@ -656,6 +667,52 @@
       padding: calc(var(--u) * 1.3 * var(--cd-scale)) calc(var(--u) * 1.6 * var(--cd-scale));
     }
   }
+
+  /* ================= 时间胶囊（第二套桌面模块） ================= */
+  .capsule-dock { display: none; min-width: 0; min-height: 0; }
+  #frame[data-module="capsule"] .capsule-dock {
+    display: block;
+    height: clamp(76px, var(--capsule-h, 120px), 42vh);
+    padding: calc(var(--u) * .55);
+    border-radius: 999px;
+    background: linear-gradient(178deg, var(--ring-1) 0%, var(--ring-1) 42%, var(--ring-2) 100%);
+    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .32),
+                0 3px 8px -4px rgba(0, 0, 0, .22),
+                inset 0 0 0 1.5px rgba(56, 62, 66, .30),
+                inset 0 0 0 3px rgba(255, 255, 255, .10),
+                inset 0 3px 7px rgba(0, 0, 0, .10);
+    transition: background .6s ease;
+  }
+  #capsuleCv { display: block; width: 100%; height: 100%; border-radius: 999px; }
+  /* 胶囊模式下天气列跨两行变高，把预报块推到底部，顶部留白 */
+  #frame[data-module="capsule"] .wx-block { margin-top: auto; }
+  #frame[data-module="capsule"] .wx-main { justify-content: flex-start; }
+  /* 胶囊与桌宠 / 倒计时互斥：同一块位置只放一套 */
+  #frame[data-module="capsule"] .pet-dock,
+  #frame[data-module="capsule"] .cd-dock { display: none; }
+  @media (orientation: landscape) {
+    #frame[data-module="capsule"] .stage {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-rows: minmax(0, 1fr) auto;
+    }
+    #frame[data-module="capsule"] .clock-col { grid-column: 1; grid-row: 1; }
+    #frame[data-module="capsule"] .cal-col { grid-column: 2; grid-row: 1; }
+    #frame[data-module="capsule"] .wx-col { grid-column: 3; grid-row: 1 / span 2; }
+    #frame[data-module="capsule"] .capsule-dock {
+      grid-column: 1 / span 2; grid-row: 2;
+      margin-bottom: calc(var(--u) * .6);
+    }
+    #frame[data-module="capsule"][data-weather="off"] .stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    #frame[data-module="capsule"][data-weather="off"] .cal-col { grid-column: 2; }
+    #frame[data-module="capsule"][data-weather="off"] .capsule-dock { grid-column: 1 / span 2; }
+  }
+  @media (orientation: portrait) {
+    #frame[data-module="capsule"] .capsule-dock {
+      display: block; height: clamp(72px, var(--capsule-h, 120px), 30vh);
+      margin-top: calc(var(--u) * 1.2);
+    }
+    #frame[data-module="capsule"] .cd-dock { display: none; }
+  }
   @media (orientation: portrait) {
     /* 竖屏：时钟 → 天气（含小时条/预报）→ 月历，压缩天气块给日历留足行高。 */
     .stage { flex-direction: column; gap: calc(var(--u) * 1.8); }
@@ -790,6 +847,9 @@
         </section>
       </section>
     </section>
+    <section class="capsule-dock" id="capsuleDock">
+      <canvas id="capsuleCv" aria-label="时间胶囊"></canvas>
+    </section>
   </div>
   <div class="chrome" id="chrome">
     <button class="tool" id="refresh" aria-label="刷新数据">↻</button>
@@ -797,6 +857,7 @@
     <button class="tool" id="fullscreen" hidden>全屏</button>
   </div>
 </div>
+<script>%%CAPSULE_ENGINE%%</script>
 <script>
 (function () {
   var frame = document.getElementById('frame');
@@ -845,6 +906,9 @@
     var ms = (macEpochSeconds + macOffsetMinutes * 60) * 1000 + (Date.now() - macFetchedAt);
     return new Date(ms);
   }
+
+  // 供胶囊模块复用同一套「Mac 墙钟」口径
+  window.deckMacWall = macWall;
 
   function loadMacTime() {
     fetch('/api/time', { cache: 'no-store' }).then(function (response) {
@@ -1448,6 +1512,10 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
+    // canvas 不认 CSS 变量，颜色在这里解析成实际值（主题切换后每秒重绘即生效）
+    var style = getComputedStyle(frame);
+    var ink92 = style.getPropertyValue('--ink-92').trim() || 'rgba(255,255,255,.92)';
+    var ink38 = style.getPropertyValue('--ink-38').trim() || 'rgba(255,255,255,.38)';
     var cx = w / 2;
     var cy = h / 2;
     // 半径 = 短边的一半减去恒定留白，任何宽高比下圆盘都四周有边距且居中。
@@ -1460,7 +1528,7 @@
       var outer = R * 0.985;
       var inner = R * (major ? 0.9 : 0.945);
       ctx.beginPath();
-      ctx.strokeStyle = major ? 'var(--ink-92)' : 'var(--ink-38)';
+      ctx.strokeStyle = major ? ink92 : ink38;
       ctx.lineWidth = major ? R * 0.022 : R * 0.0085;
       ctx.lineCap = 'round';
       ctx.moveTo(cx + Math.cos(angle) * inner, cy + Math.sin(angle) * inner);
@@ -2225,6 +2293,180 @@
 
   // 首次进入短暂展示控制条，提示可点按。
   setTimeout(showUI, 400);
+})();
+</script>
+
+<script>
+/* ================= 时间胶囊（第二套桌面模块） =================
+   独立命名空间：不复用桌宠那套全局变量，桌宠模块照常运行。
+   时间口径：真实 1×——开页对齐当前钟点，之后 1 秒真实时间 = 1 秒剧情时间；
+   时间基准写进 sessionStorage，整页重载（改设置会重载）后接着走，不跳回现在。 */
+(function () {
+  var frameEl = document.getElementById('frame');
+  var dock = document.getElementById('capsuleDock');
+  var cv = document.getElementById('capsuleCv');
+  if (!frameEl || !dock || !cv || !window.WDS) { return; }
+
+  var ctx = cv.getContext('2d');
+  var DAY = 86400000;
+  var STORE_KEY = 'deck.screen.capsule.base';
+  var reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+
+  var renderer = WDS.createRenderer({
+    makeCanvas: function (w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+  });
+  var state = WDS.initialState();
+  state.animClock = state.animClock || 0;
+  var box = { x: 0, y: 0, w: 0, h: 0 };
+  var lensX = state.lensTarget;
+  var moduleName = 'pets';
+  var running = false;
+  var lastTs = 0, lastThemeTick = 0, lastSave = 0;
+  var baseT = null, baseAt = 0;
+  var lastDockHeight = 0;
+
+  function macNow() {
+    return (typeof window.deckMacWall === 'function') ? window.deckMacWall() : new Date();
+  }
+  function wallMinutes() {
+    var d = macNow();
+    return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+  }
+  function dayStart() {
+    var sch = (typeof WDS.getSchedule === 'function') ? WDS.getSchedule() : null;
+    return (sch && typeof sch.dayStart === 'number') ? sch.dayStart : 510;
+  }
+  function relFromWall(wall) {
+    return ((wall - dayStart()) % 1440 + 1440) % 1440;
+  }
+  function saveBase() {
+    if (baseT == null) { return; }
+    try { sessionStorage.setItem(STORE_KEY, JSON.stringify({ t: baseT, at: baseAt })); } catch (e) {}
+  }
+  function loadBase() {
+    try {
+      var raw = sessionStorage.getItem(STORE_KEY);
+      if (!raw) { return null; }
+      var o = JSON.parse(raw);
+      if (typeof o.t === 'number' && typeof o.at === 'number') { return o; }
+    } catch (e) {}
+    return null;
+  }
+  function setBase(t) {
+    baseT = ((t % 1) + 1) % 1;
+    baseAt = Date.now();
+    state.t = baseT;
+    saveBase();
+  }
+  function seekNow() { setBase(WDS.tAt(relFromWall(wallMinutes()))); }
+
+  function fit() {
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h) { return; }
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    box = { x: 0, y: 0, w: w, h: h };
+    drawOnce();
+  }
+
+  function applyTheme() {
+    if (moduleName !== 'capsule') { return; }
+    frameEl.dataset.theme = state.theme || 'light';
+  }
+
+  function drawOnce() {
+    if (moduleName !== 'capsule' || box.w < 8 || box.h < 8) { return; }
+    ctx.clearRect(0, 0, box.w, box.h);
+    /* 容器为 0 尺寸时引擎会算出负半径，这里已提前排除，仍兜一层 */
+    try { renderer.draw(ctx, state, box); } catch (e) {}
+  }
+
+  function advance(ts) {
+    var dt = lastTs ? Math.min(0.12, (ts - lastTs) / 1000) : 0;
+    lastTs = ts;
+    if (baseT == null) { seekNow(); }
+    state.t = ((baseT + (Date.now() - baseAt) / DAY) % 1 + 1) % 1;
+    state.animClock = (state.animClock || 0) + dt;
+    WDS.update(state);
+    if (Math.abs(state.lensTarget - lensX) > 0.4) { lensX = state.lensTarget; }
+    else {
+      lensX += (state.lensTarget - lensX) * Math.min(1, dt / 0.12);
+      if (Math.abs(state.lensTarget - lensX) < 0.0004) { lensX = state.lensTarget; }
+    }
+    state.lensX = lensX;
+    if (!lastThemeTick || ts - lastThemeTick > 200) { lastThemeTick = ts; applyTheme(); }
+    if (!lastSave || Date.now() - lastSave > 20000) { lastSave = Date.now(); saveBase(); }
+  }
+
+  function tick(ts) {
+    if (!running) { return; }
+    requestAnimationFrame(tick);
+    if (document.hidden) { lastTs = ts; return; }
+    advance(ts);
+    drawOnce();
+  }
+
+  function start() {
+    if (running || reduceMotion) {
+      if (reduceMotion) { if (baseT == null) { seekNow(); } WDS.update(state); applyTheme(); drawOnce(); }
+      return;
+    }
+    running = true;
+    lastTs = 0;
+    requestAnimationFrame(tick);
+  }
+  function stop() { running = false; }
+
+  function applyConfig(cfg) {
+    if (!cfg) { return; }
+    var next = cfg.module === 'capsule' ? 'capsule' : 'pets';
+    var changed = next !== moduleName;
+    moduleName = next;
+    frameEl.dataset.module = next;
+
+    var h = ({ s: 104, m: 120, l: 150 })[cfg.height] || 120;
+    if (h !== lastDockHeight) {
+      lastDockHeight = h;
+      frameEl.style.setProperty('--capsule-h', h + 'px');
+    }
+
+    if (Array.isArray(cfg.starts) && cfg.starts.length === 7) {
+      var keepClock = (typeof state.clock === 'number') ? state.clock : wallMinutes();
+      try { WDS.setSchedule(cfg.starts); } catch (e) {}
+      if (baseT == null) { var saved = loadBase(); if (saved) { baseT = saved.t; baseAt = saved.at; } }
+      if (baseT == null) { seekNow(); } else { setBase(WDS.tAt(relFromWall(keepClock))); }
+    }
+
+    if (next === 'capsule') {
+      if (baseT == null) {
+        var stored = loadBase();
+        if (stored) { baseT = stored.t; baseAt = stored.at; state.t = baseT; } else { seekNow(); }
+      }
+      WDS.update(state);
+      requestAnimationFrame(fit);
+      applyTheme();
+      start();
+    } else {
+      stop();
+      frameEl.removeAttribute('data-theme');
+    }
+    if (changed) { requestAnimationFrame(fit); }
+  }
+
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { saveBase(); stop(); }
+    else if (moduleName === 'capsule') { start(); }
+  });
+  window.addEventListener('beforeunload', saveBase);
+  window.addEventListener('resize', function () { requestAnimationFrame(fit); });
+
+  fetch('/api/screen/capsule', { cache: 'no-store' })
+    .then(function (r) { if (!r.ok) { throw new Error('HTTP ' + r.status); } return r.json(); })
+    .then(applyConfig)
+    .catch(function () { applyConfig({ module: 'pets', height: 'm' }); });
 })();
 </script>
 </body>

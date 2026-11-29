@@ -1,6 +1,6 @@
 # 任务：副屏时间胶囊
 
-> 状态：**进行中**。基础层（主题令牌）与配置层（Swift 设置 + 接口 + 设置页 + 单测）已完成，待做页面渲染层。
+> 状态：**进行中**。基础层、配置层、页面渲染层已完成并在本机验证，剩验收与归档。
 
 ## 0. 前置（已拍板 2026-11-29）
 
@@ -18,21 +18,21 @@
 
 ## 2. 布局
 
-- [ ] 2.1 `stage` 在 `capsule` 模式切两行网格，天气列 `grid-row: 1 / span 2`
-- [ ] 2.2 新增 `#capsule` 容器，`grid-column: 1 / span 2 / grid-row: 2`
-- [ ] 2.3 胶囊模式下隐藏 `.pet-dock` 与 `.cd-dock`
-- [ ] 2.4 竖屏规则：胶囊置底通栏
-- [ ] 2.5 高度三档 `--capsule-h: 104 / 120 / 150`（由 `/api/screen/capsule` 的 `height` 下发）
+- [x] 2.1 `stage` 在 `capsule` 模式切两行网格，天气列 `grid-row: 1 / span 2`
+- [x] 2.2 新增 `#capsule` 容器，`grid-column: 1 / span 2 / grid-row: 2`
+- [x] 2.3 胶囊模式下隐藏 `.pet-dock` 与 `.cd-dock`
+- [x] 2.4 竖屏规则：胶囊置底通栏
+- [x] 2.5 高度三档 `--capsule-h: 104 / 120 / 150`（由 `/api/screen/capsule` 的 `height` 下发）
 
 ## 3. 胶囊渲染
 
-- [ ] 3.1 把 `Prototype/time-capsule/engine.js` 移入 `Panel/Screen/capsule-engine.js`，由 `ScreenHTML` 以 `%%CAPSULE_ENGINE%%` 注入（不新增静态路由，也不手工粘贴 58KB）
-- [ ] 3.2 胶囊模块用独立 IIFE 命名空间，不污染桌宠那套全局变量
-- [ ] 3.3 球半径 `min(0.133·w, 0.46·h)`；镜内徽章以 `min(w, 3.4h)` 为基准
-- [ ] 3.4 容器尺寸为 0 时跳过绘制（避免负半径抛错）
-- [ ] 3.5 时间基准跨重载持久化（sessionStorage 记 `baseT / baseAt`），整页重载后继续接着走
-- [ ] 3.6 `visibilitychange` 暂停 rAF；`prefers-reduced-motion` 静态帧
-- [ ] 3.7 每秒对时：主题与场景按场景表推导，整窗同步 `data-theme`
+- [x] 3.1 把 `Prototype/time-capsule/engine.js` 移入 `Panel/Screen/capsule-engine.js`，由 `ScreenHTML` 以 `%%CAPSULE_ENGINE%%` 注入（不新增静态路由，也不手工粘贴 58KB）
+- [x] 3.2 胶囊模块用独立 IIFE 命名空间，不污染桌宠那套全局变量
+- [x] 3.3 球半径 `min(0.133·w, 0.46·h)`；镜内徽章以 `min(w, 3.4h)` 为基准
+- [x] 3.4 容器尺寸为 0 时跳过绘制（避免负半径抛错）
+- [x] 3.5 时间基准跨重载持久化（sessionStorage 记 `baseT / baseAt`），整页重载后继续接着走
+- [x] 3.6 `visibilitychange` 暂停 rAF；`prefers-reduced-motion` 静态帧
+- [x] 3.7 每秒对时：主题与场景按场景表推导，整窗同步 `data-theme`
 
 ## 4. 配置与接口
 
@@ -50,8 +50,8 @@
 
 ## 6. 验收
 
-- [ ] 6.1 `swift test --filter ScreenHTMLTests` 通过（补胶囊结构与主题 token 断言）
-- [ ] 6.2 两种模式切换后布局不塌，`data-frames="on"` 描边仍正确
+- [x] 6.1 `swift test --filter ScreenHTMLTests` 通过（补胶囊结构与主题 token 断言）
+- [x] 6.2 两种模式切换后布局不塌，`data-frames="on"` 描边仍正确
 - [ ] 6.3 真实副屏连续运行 30 分钟，观察 CPU 与是否累积漂移
 - [ ] 6.4 递增 `ScreenHTML.version` 让客户端自动刷新（页面改动时）
 - [ ] 6.5 归档到 `openspec/changes/archive/YYYY-MM-DD-add-screen-time-capsule/` 并同步 `openspec/specs/remote-web-panel/spec.md`

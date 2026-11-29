@@ -4,7 +4,7 @@ import Foundation
 /// 页面不包含 token、不调用任何 /api/* 接口，拿到地址也只能看时间与日期。
 /// HTML 正文放在 Panel/Screen/index.html 资源中：改页面不再触发 Swift module 全量重编译。
 enum ScreenHTML {
-    static let version = "2026-11-29.1"
+    static let version = "2026-11-29.5"
 
     static let content: String = {
         let candidates = [
@@ -16,7 +16,25 @@ enum ScreenHTML {
               let html = try? String(contentsOf: url, encoding: .utf8) else {
             return ""
         }
-        return html.replacingOccurrences(of: "%%SCREEN_VERSION%%", with: version)
+        let engine = capsuleEngine
+        return html
+            .replacingOccurrences(of: "%%SCREEN_VERSION%%", with: version)
+            .replacingOccurrences(of: "%%CAPSULE_ENGINE%%", with: engine)
+    }()
+
+    /// 时间胶囊绘制引擎（WorkdaySwitch 原引擎 + 两处适配修正）。
+    /// 走占位符注入，避免把 58 KB 引擎手工粘进 HTML；仍不新增静态资源路由。
+    static let capsuleEngine: String = {
+        let candidates = [
+            Bundle.module.url(forResource: "capsule-engine", withExtension: "js", subdirectory: "Screen"),
+            Bundle.module.url(forResource: "capsule-engine", withExtension: "js"),
+            Bundle.module.resourceURL?.appendingPathComponent("Screen/capsule-engine.js")
+        ]
+        guard let url = candidates.compactMap({ $0 }).first,
+              let js = try? String(contentsOf: url, encoding: .utf8) else {
+            return ""
+        }
+        return js
     }()
 
     /// 主天气图标资源（Meteocons Monochrome 动画 SVG）。

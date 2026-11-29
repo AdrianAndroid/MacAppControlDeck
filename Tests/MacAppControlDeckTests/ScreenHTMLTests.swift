@@ -57,6 +57,47 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("SCREEN_CLIENT_KEY"))
     }
 
+
+    // MARK: - 时间胶囊（第二套桌面模块）
+
+    func testCapsuleMarkupAndEngineAreInjected() {
+        XCTAssertTrue(ScreenHTML.content.contains("id=\"capsuleDock\""))
+        XCTAssertTrue(ScreenHTML.content.contains("id=\"capsuleCv\""))
+        XCTAssertFalse(ScreenHTML.content.contains("%%CAPSULE_ENGINE%%"), "引擎占位符未替换")
+        XCTAssertTrue(ScreenHTML.content.contains("/api/screen/capsule"))
+        // 引擎本体确实注入了：导出对象存在
+        XCTAssertTrue(ScreenHTML.content.contains("globalThis.WDS") || ScreenHTML.content.contains("WDS"),
+                      "胶囊引擎未注入，页面会画不出胶囊")
+    }
+
+    func testCapsuleModesAreMutuallyExclusive() {
+        // 胶囊模式下隐藏桌宠与倒计时卡片，避免两套视觉叠在同一块位置
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .pet-dock"))
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .cd-dock"))
+        XCTAssertTrue(ScreenHTML.content.contains("--capsule-h"))
+    }
+
+    func testThemeTokensCoverAllChromeColors() {
+        // 整窗换肤依赖令牌：卡片描边、文字层级、外壳环色都必须走变量
+        for token in ["--bg-2", "--ink-92", "--ink-82", "--ink-72", "--ink-38",
+                      "--tint-1", "--tint-6", "--chrome-bg", "--frame-rgb", "--ring-1", "--ring-2"] {
+            XCTAssertTrue(ScreenHTML.content.contains("\(token):"), "缺少主题令牌 \(token)")
+        }
+        // 深色默认值必须与历史取值一致，避免 pets 模式视觉漂移
+        XCTAssertTrue(ScreenHTML.content.contains("--tint-1: rgba(255, 255, 255, .045)"))
+        XCTAssertTrue(ScreenHTML.content.contains("--ink-92: rgba(255, 255, 255, .92)"))
+        XCTAssertFalse(ScreenHTML.content.contains("--tint-1: var(--tint-1)"), "令牌不能自引用")
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-theme=\"light\"]"))
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-theme=\"dark\"]"))
+    }
+
+    func testCanvasColorsAreResolvedFromComputedStyle() {
+        // canvas 不认 CSS 变量，必须解析成实际颜色值，否则表盘刻度会变黑
+        XCTAssertFalse(ScreenHTML.content.contains("ctx.strokeStyle = major ? 'var(--"),
+                       "canvas 里不能直接使用 var()")
+        XCTAssertTrue(ScreenHTML.content.contains("getPropertyValue('--ink-92')"))
+    }
+
     func testPanelSupportsQRCodeAutoPairing() {
         XCTAssertTrue(PanelHTML.content.contains("autoCode"))
         XCTAssertTrue(PanelHTML.content.contains("pair"))
