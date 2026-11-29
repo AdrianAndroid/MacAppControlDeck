@@ -7,6 +7,7 @@ struct ScreenSettingsView: View {
     @ObservedObject private var offWork = OffWorkSettings.shared
     @ObservedObject private var appearance = ScreenAppearanceSettings.shared
     @ObservedObject private var display = ScreenDisplaySettings.shared
+    @ObservedObject private var capsule = ScreenCapsuleSettings.shared
 
     @State private var publicKeyPEM = ""
     @State private var copiedKey = false
@@ -22,6 +23,7 @@ struct ScreenSettingsView: View {
     @State private var hasStoredAPIKey = false
     @State private var keyError: String?
     @State private var locating = false
+    @State private var scheduleError: String?
 
     var body: some View {
         ScrollView {
@@ -35,6 +37,7 @@ struct ScreenSettingsView: View {
                 countdownCard
                 appearanceCard
                 displayCard
+                capsuleCard
                 notesCard
             }
             .padding(20)
@@ -307,6 +310,92 @@ struct ScreenSettingsView: View {
             line += " · \(snapshot.targetText)"
         }
         return line
+    }
+
+
+    // MARK: - 时间胶囊
+
+    private var capsuleCard: some View {
+        GroupBox {
+            VStack(alignment: .leading, spacing: 12) {
+                settingRow("桌面模块") {
+                    segmented([("pets", "桌宠 + 倒计时"), ("capsule", "时间胶囊")],
+                              selection: $capsule.module)
+                }
+                settingRow("胶囊高度") {
+                    segmented([("s", "低 104"), ("m", "中 120"), ("l", "高 150")],
+                              selection: $capsule.height)
+                        .disabled(capsule.module != ScreenCapsuleConfig.moduleCapsule)
+                }
+
+                Divider()
+
+                Text("作息时间（每段起点，最后一段自动跨夜）")
+                    .font(.subheadline.weight(.semibold))
+                ForEach(0..<CapsuleSchedule.stageCount, id: \.self) { index in
+                    HStack(spacing: 10) {
+                        Text(CapsuleSchedule.stageNames[index])
+                            .frame(width: 76, alignment: .leading)
+                        DatePicker("", selection: stageBinding(index), displayedComponents: .hourAndMinute)
+                            .labelsHidden()
+                        Text("本段 \(durationText(index))")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                    }
+                }
+                HStack(spacing: 10) {
+                    Button("按上班时间重新对齐") {
+                        capsule.alignToOffWork(offWork.config)
+                        scheduleError = nil
+                    }
+                    Button("恢复默认") {
+                        capsule.resetSchedule()
+                        scheduleError = nil
+                    }
+                    Spacer()
+                }
+                if let scheduleError {
+                    Text(scheduleError)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
+                Text("两套模块是独立视觉：切到时间胶囊后，时钟 / 月历 / 天气整窗跟随时段换肤，胶囊每格代表一天，按真实时间推进。改动立即下发，无需在副屏操作。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(4)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } label: {
+            Label("时间胶囊", systemImage: "capsule")
+        }
+    }
+
+    private func stageBinding(_ index: Int) -> Binding<Date> {
+        Binding(
+            get: {
+                let minutes = capsule.starts.indices.contains(index) ? capsule.starts[index] : 0
+                let clamped = ((minutes % 1440) + 1440) % 1440
+                return Calendar.current.date(bySettingHour: clamped / 60, minute: clamped % 60,
+                                             second: 0, of: Date()) ?? Date()
+            },
+            set: { date in
+                let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                let minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+                do {
+                    try capsule.updateStage(index, minuteOfDay: minutes)
+                    scheduleError = nil
+                } catch {
+                    scheduleError = error.localizedDescription
+                }
+            }
+        )
+    }
+
+    private func durationText(_ index: Int) -> String {
+        let durations = CapsuleSchedule(starts: capsule.starts).durations
+        guard durations.indices.contains(index) else { return "—" }
+        return "\(durations[index]) 分钟"
     }
 
     // MARK: - 天气

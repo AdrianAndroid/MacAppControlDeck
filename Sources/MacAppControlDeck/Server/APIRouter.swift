@@ -175,6 +175,12 @@ final class APIRouter {
             var config = HTTPResponse.json(display)
             config.headers["Cache-Control"] = "no-store, must-revalidate"
             return config
+        case ("GET", "/api/screen/capsule"):
+            // 副屏第二套模块：时间胶囊的模块开关 / 高度档位 / 七段作息。
+            let capsule = await MainActor.run { ScreenCapsuleSettings.shared.config }
+            var capsuleResponse = HTTPResponse.json(capsule)
+            capsuleResponse.headers["Cache-Control"] = "no-store, must-revalidate"
+            return capsuleResponse
         case ("GET", "/api/screen/countdown"):
             // 副屏下班倒计时：阶段与目标时间由 Swift 算，页面只做倒数。
             let offWork = await MainActor.run { OffWorkSettings.shared.config }
