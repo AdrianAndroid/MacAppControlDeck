@@ -89,6 +89,22 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertFalse(ScreenHTML.content.contains("--tint-1: var(--tint-1)"), "令牌不能自引用")
         XCTAssertTrue(ScreenHTML.content.contains("#frame[data-theme=\"light\"]"))
         XCTAssertTrue(ScreenHTML.content.contains("#frame[data-theme=\"dark\"]"))
+        // 令牌必须同时挂到 :root：否则 html/body 的 color 拿不到覆盖值，
+        // 未显式设色的元素（大号温度、继承字色的标签）在浅色主题下会保持白色、几乎看不见。
+        XCTAssertTrue(ScreenHTML.content.contains(":root[data-theme=\"light\"], #frame[data-theme=\"light\"]"))
+        XCTAssertTrue(ScreenHTML.content.contains("document.documentElement.dataset.theme"),
+                      "换肤要同时写 html，body 继承色才会跟着变")
+    }
+
+    func testCapsuleModeCardsUseThemeSurfaces() {
+        // 胶囊模式下三张卡要跟胶囊同一套材质：有主题化的底色 / 描边令牌
+        for token in ["--card-bg", "--card-line", "--card-shadow"] {
+            XCTAssertTrue(ScreenHTML.content.contains("\(token):"), "缺少卡片材质令牌 \(token)")
+        }
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .clock-col"))
+        XCTAssertTrue(ScreenHTML.content.contains("border-radius: calc(var(--u) * 4)"))
+        // pets 模式不能吃到卡片底色，否则会回归成"贴图上的方盒子"
+        XCTAssertTrue(ScreenHTML.content.contains("--card-bg: transparent"))
     }
 
     func testCanvasColorsAreResolvedFromComputedStyle() {
@@ -96,6 +112,10 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertFalse(ScreenHTML.content.contains("ctx.strokeStyle = major ? 'var(--"),
                        "canvas 里不能直接使用 var()")
         XCTAssertTrue(ScreenHTML.content.contains("getPropertyValue('--ink-92')"))
+        // 表盘数字与指针曾经写死 #fff，浅色主题下整圈数字直接消失
+        XCTAssertFalse(ScreenHTML.content.contains("ctx.fillStyle = '#fff'"),
+                       "表盘颜色不能写死白色")
+        XCTAssertTrue(ScreenHTML.content.contains("getPropertyValue('--ink').trim()"))
     }
 
     func testPanelSupportsQRCodeAutoPairing() {

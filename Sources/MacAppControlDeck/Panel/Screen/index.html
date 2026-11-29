@@ -37,16 +37,19 @@
     --frame-rgb: 255, 255, 255;
     --ring-1: #f8f7f2;
     --ring-2: #e0e2da;
+    --card-bg: transparent;
+    --card-line: transparent;
+    --card-shadow: none;
   }
   /* ---- 浅色（胶囊模式白天）：只覆盖令牌，布局不动 ---- */
-  #frame[data-theme="light"] {
+  :root[data-theme="light"], #frame[data-theme="light"] {
     color-scheme: light;
     --bg: #ece8e1;
     --bg-2: #e4dfd6;
     --ink: #1c1b19;
     --ink-92: rgba(28, 27, 25, .92);
     --ink-82: rgba(28, 27, 25, .82);
-    --muted: #6f6a62;
+    --muted: #5d5850;
     --ink-72: rgba(28, 27, 25, .72);
     --ink-38: rgba(28, 27, 25, .38);
     --tint-1: rgba(0, 0, 0, .035);
@@ -59,8 +62,11 @@
     --frame-rgb: 0, 0, 0;
     --ring-1: #f8f7f2;
     --ring-2: #e0e2da;
+    --card-bg: rgba(255, 255, 255, .46);
+    --card-line: rgba(28, 27, 25, .055);
+    --card-shadow: 0 20px 44px -30px rgba(28, 27, 25, .55);
   }
-  #frame[data-theme="dusk"] {
+  :root[data-theme="dusk"], #frame[data-theme="dusk"] {
     --bg: #3a3739;
     --bg-2: #302d2f;
     --ink: #f2efea;
@@ -71,8 +77,11 @@
     --ink-38: rgba(242, 239, 234, .38);
     --ring-1: #4b4648;
     --ring-2: #2b282a;
+    --card-bg: rgba(255, 255, 255, .05);
+    --card-line: rgba(255, 255, 255, .075);
+    --card-shadow: 0 20px 44px -30px rgba(0, 0, 0, .6);
   }
-  #frame[data-theme="dark"] {
+  :root[data-theme="dark"], #frame[data-theme="dark"] {
     --bg: #2b292b;
     --bg-2: #232123;
     --ink: #ece9e4;
@@ -83,6 +92,9 @@
     --ink-38: rgba(236, 233, 228, .38);
     --ring-1: #3d3a3c;
     --ring-2: #232122;
+    --card-bg: rgba(255, 255, 255, .035);
+    --card-line: rgba(255, 255, 255, .06);
+    --card-shadow: 0 20px 44px -30px rgba(0, 0, 0, .6);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -676,20 +688,61 @@
     padding: calc(var(--u) * .55);
     border-radius: 999px;
     background: linear-gradient(178deg, var(--ring-1) 0%, var(--ring-1) 42%, var(--ring-2) 100%);
-    box-shadow: 0 14px 30px -14px rgba(0, 0, 0, .32),
-                0 3px 8px -4px rgba(0, 0, 0, .22),
+    box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .30),
+                0 2px 5px -3px rgba(0, 0, 0, .16),
                 inset 0 0 0 1.5px rgba(56, 62, 66, .30),
                 inset 0 0 0 3px rgba(255, 255, 255, .10),
-                inset 0 3px 7px rgba(0, 0, 0, .10);
+                inset 0 3px 7px rgba(0, 0, 0, .08);
     transition: background .6s ease;
   }
   #capsuleCv { display: block; width: 100%; height: 100%; border-radius: 999px; }
   /* 胶囊模式下天气列跨两行变高，把预报块推到底部，顶部留白 */
-  #frame[data-module="capsule"] .wx-block { margin-top: auto; }
+  /* 上半是当前天气，预报块在剩余空间里垂直居中：上下留白对称，不会在中间挖一个洞 */
+  #frame[data-module="capsule"] .wx-block {
+    margin-top: auto;
+    margin-bottom: auto;
+    flex: 0 0 auto;
+  }
+  #frame[data-module="capsule"] .wx-days { gap: 0; }
+  /* 天气列在胶囊模式下是整列高卡，预报行放大 + 细分隔线，把高度用起来而不是留一大片空 */
+  #frame[data-module="capsule"] .wx-day {
+    font-size: calc(var(--u) * 2.9);
+    padding: calc(var(--u) * 1.25) 0;
+    border-top: 1px solid var(--tint-1);
+  }
+  #frame[data-module="capsule"] .wx-day:first-child { border-top: 0; }
+  #frame[data-module="capsule"] .wx-day .i {
+    width: calc(var(--u) * 4.2);
+    height: calc(var(--u) * 4.2);
+  }
   #frame[data-module="capsule"] .wx-main { justify-content: flex-start; }
   /* 胶囊与桌宠 / 倒计时互斥：同一块位置只放一套 */
   #frame[data-module="capsule"] .pet-dock,
   #frame[data-module="capsule"] .cd-dock { display: none; }
+  /* 胶囊模式下三张卡改成同主题的玻璃面板：和胶囊外壳同一套底色 / 描边 / 圆角语言，
+     不再是一堆贴在图上的裸文字，也不再出现"卡片比胶囊轻"的割裂感。 */
+  #frame[data-module="capsule"] .clock-col,
+  #frame[data-module="capsule"] .cal-col,
+  #frame[data-module="capsule"] .wx-col {
+    background: var(--card-bg);
+    border: 1px solid var(--card-line);
+    border-radius: calc(var(--u) * 4);
+    box-shadow: var(--card-shadow);
+    padding: calc(var(--u) * 1.1) calc(var(--u) * 1.4);
+    transition: background .6s ease, border-color .6s ease, box-shadow .6s ease;
+  }
+  /* 表盘自己带留白，卡片内边距收到一半，避免两层留白把表盘挤小 */
+  #frame[data-module="capsule"] .clock-col { padding: calc(var(--u) * .5); }
+  /* 浮动控制条：胶囊模式挪到时钟卡左上角（表盘是圆的，四角本来就空），
+     不再压在月历的 NOVEMBER 和星期行上。 */
+  #frame[data-module="capsule"] .chrome {
+    left: calc(var(--vp-left) + var(--u) * 2.6);
+    top: calc(var(--vp-top) + var(--u) * 2.6);
+    transform: translateY(calc(var(--u) * -2));
+    padding: calc(var(--u) * 1.1) calc(var(--u) * 1.7);
+  }
+  #frame[data-module="capsule"].ui .chrome { transform: translateY(0); }
+  #frame[data-module="capsule"] .wx-col { padding-bottom: calc(var(--u) * 1.2); }
   @media (orientation: landscape) {
     #frame[data-module="capsule"] .stage {
       grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -700,6 +753,7 @@
     #frame[data-module="capsule"] .wx-col { grid-column: 3; grid-row: 1 / span 2; }
     #frame[data-module="capsule"] .capsule-dock {
       grid-column: 1 / span 2; grid-row: 2;
+      margin-top: calc(var(--u) * .4);
       margin-bottom: calc(var(--u) * .6);
     }
     #frame[data-module="capsule"][data-weather="off"] .stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1536,7 +1590,8 @@
       ctx.stroke();
     }
 
-    ctx.fillStyle = '#fff';
+    var ink = style.getPropertyValue('--ink').trim() || '#fff';
+    ctx.fillStyle = ink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = '600 ' + (R * 0.185) + 'px -apple-system, "SF Pro Display", "Helvetica Neue", Arial, sans-serif';
@@ -1550,8 +1605,8 @@
     var minutes = now.getUTCMinutes();
     var seconds = now.getUTCSeconds() + now.getUTCMilliseconds() / 1000;
 
-    hand(cx, cy, (hours + minutes / 60) * 30, R * 0.46, R * 0.055, '#fff');
-    hand(cx, cy, (minutes + seconds / 60) * 6, R * 0.68, R * 0.036, '#fff');
+    hand(cx, cy, (hours + minutes / 60) * 30, R * 0.46, R * 0.055, ink);
+    hand(cx, cy, (minutes + seconds / 60) * 6, R * 0.68, R * 0.036, ink);
     hand(cx, cy, seconds * 6, R * 0.82, R * 0.011, '#ff9f0a');
 
     ctx.beginPath();
@@ -2320,6 +2375,8 @@
   var box = { x: 0, y: 0, w: 0, h: 0 };
   var lensX = state.lensTarget;
   var moduleName = 'pets';
+  /* QA：?capT=相对分钟(相对第一个作息点) 固定胶囊时段，仅用于截图核对；正式使用不带该参数 */
+  var forcedMatch = /[?&]capT=([0-9]+)/.exec(location.search);
   var running = false;
   var lastTs = 0, lastThemeTick = 0, lastSave = 0;
   var baseT = null, baseAt = 0;
@@ -2358,7 +2415,11 @@
     state.t = baseT;
     saveBase();
   }
-  function seekNow() { setBase(WDS.tAt(relFromWall(wallMinutes()))); }
+  var forcedRel = null;   /* QA：?capT= 指定的相对分钟，仅截图核对用，正式使用恒为 null */
+  function seekNow() {
+    if (forcedRel != null) { setBase(WDS.tAt(forcedRel)); return; }
+    setBase(WDS.tAt(relFromWall(wallMinutes())));
+  }
 
   function fit() {
     var w = cv.clientWidth, h = cv.clientHeight;
@@ -2374,7 +2435,10 @@
 
   function applyTheme() {
     if (moduleName !== 'capsule') { return; }
-    frameEl.dataset.theme = state.theme || 'light';
+    var theme = state.theme || 'light';
+    /* 令牌同时挂到 <html>：html/body 的 color 与未显式设色的元素（如大号温度）才跟着换肤 */
+    document.documentElement.dataset.theme = theme;
+    frameEl.dataset.theme = theme;
   }
 
   function drawOnce() {
@@ -2422,6 +2486,7 @@
 
   function applyConfig(cfg) {
     if (!cfg) { return; }
+    if (forcedMatch) { forcedRel = Math.min(1439, parseInt(forcedMatch[1], 10)); }
     var next = cfg.module === 'capsule' ? 'capsule' : 'pets';
     var changed = next !== moduleName;
     moduleName = next;
@@ -2436,8 +2501,11 @@
     if (Array.isArray(cfg.starts) && cfg.starts.length === 7) {
       var keepClock = (typeof state.clock === 'number') ? state.clock : wallMinutes();
       try { WDS.setSchedule(cfg.starts); } catch (e) {}
-      if (baseT == null) { var saved = loadBase(); if (saved) { baseT = saved.t; baseAt = saved.at; } }
-      if (baseT == null) { seekNow(); } else { setBase(WDS.tAt(relFromWall(keepClock))); }
+      if (forcedRel != null) { seekNow(); }
+      else {
+        if (baseT == null) { var saved = loadBase(); if (saved) { baseT = saved.t; baseAt = saved.at; } }
+        if (baseT == null) { seekNow(); } else { setBase(WDS.tAt(relFromWall(keepClock))); }
+      }
     }
 
     if (next === 'capsule') {
@@ -2452,6 +2520,7 @@
     } else {
       stop();
       frameEl.removeAttribute('data-theme');
+      document.documentElement.removeAttribute('data-theme');
     }
     if (changed) { requestAnimationFrame(fit); }
   }
