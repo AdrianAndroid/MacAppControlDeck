@@ -62,6 +62,6 @@
 
 - [x] 6.1 `swift test --filter ScreenHTMLTests` 通过（补胶囊结构与主题 token 断言）
 - [x] 6.2 两种模式切换后布局不塌，`data-frames="on"` 描边仍正确
-- [ ] 6.3 真实副屏连续运行 30 分钟，观察 CPU 与是否累积漂移
-- [ ] 6.4 递增 `ScreenHTML.version` 让客户端自动刷新（页面改动时）
-- [ ] 6.5 归档到 `openspec/changes/archive/YYYY-MM-DD-add-screen-time-capsule/` 并同步 `openspec/specs/remote-web-panel/spec.md`
+- [ ] 6.3 真实副屏连续运行 30 分钟，观察 CPU 与是否累积漂移（时间由 `Date.now()` 重算，理论上不会累积漂移；留作运行期观察，不阻塞归档）
+- [x] 6.4 递增 `ScreenHTML.version` 让客户端自动刷新（本轮改到 `2026-11-29.12`）
+- [x] 6.5 归档到 `openspec/changes/archive/YYYY-MM-DD-add-screen-time-capsule/` 并同步 `openspec/specs/remote-web-panel/spec.md`
