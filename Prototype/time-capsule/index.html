@@ -334,16 +334,16 @@
       <span class="tag">原型控制</span>
       <button id="btnPlay">⏸ 暂停</button>
       <select id="selSpeed">
-        <option value="86400">真实 1×（24 小时 / 天）</option>
-        <option value="15">15 秒 / 天（很快）</option>
-        <option value="45" selected>45 秒 / 天</option>
+        <option value="86400" selected>真实 1×（1 秒 = 1 秒）</option>
+        <option value="240">加速 360×（4 分钟 / 天）</option>
+        <option value="90">加速 960×（90 秒 / 天）</option>
+        <option value="45">加速 1920×（45 秒 / 天）</option>
+        <option value="15">加速 5760×（15 秒 / 天）</option>
         <option value="90">90 秒 / 天</option>
         <option value="240">240 秒 / 天（慢）</option>
       </select>
       <input type="range" id="scrub" min="0" max="1439" value="540">
-      <span class="mono" id="scrubLabel">09:00</span>
-      <label><input type="checkbox" id="chkReal" checked> 跟随当前时间</label>
-      <button id="btnNow">回到现在</button>
+      <button id="btnNow">对齐到现在</button>
       <span class="tag" id="dbg">dial --</span>
       <label>胶囊高度
         <select id="selDock">
@@ -446,11 +446,24 @@
   state.t = WDS.tAt(9 * 60);
   var lensX = state.lensTarget;
   var playing = true;
-  var cycle = 45;          /* 秒 / 一整天 */
+  var cycle = 86400;       /* 秒 / 一整天；86400 = 1 秒真实时间 = 1 秒剧情时间 */
   var dragging = false;
-  var followReal = true;   /* 默认跟真实墙钟，拖动时自动暂停跟随 */
   var lastTs = 0;
-  var lastMinuteTick = 0;
+
+  /* 时钟基准：从 baseT 这个时刻起，按 cycle 比例匀速推进。
+     拖动 / 换速 / 暂停 都只是重设基准，时间不会跳回"现在" */
+  var baseT = state.t;
+  var baseMs = performance.now();
+
+  function nowMs() { return performance.now(); }
+  function setTime(t) {
+    baseT = ((t % 1) + 1) % 1;
+    baseMs = nowMs();
+    state.t = baseT;
+  }
+  function advance() {
+    state.t = ((baseT + ((nowMs() - baseMs) / 1000) / cycle) % 1 + 1) % 1;
+  }
 
   /* ---------------- 画布尺寸 ---------------- */
   function fitCanvas() {
@@ -624,20 +637,15 @@
 
   /* ---------------- 主循环 ---------------- */
   var scrub = $('#scrub');
-  var scrubLabel = $('#scrubLabel');
+
+  var scrubbing = false;
+  scrub.addEventListener('pointerdown', function () { scrubbing = true; });
+  scrub.addEventListener('pointerup', function () { scrubbing = false; });
+  scrub.addEventListener('pointercancel', function () { scrubbing = false; });
 
   function syncScrub() {
-    if (document.activeElement === scrub) return;
     var m = Math.round(((state.minutes || 0) % 1440 + 1440) % 1440);
     scrub.value = m;
-    scrubLabel.textContent = WDS.clockText(m);
-  }
-
-  function syncFollowUI() {
-    var sp = document.getElementById('selSpeed');
-    var now = document.getElementById('btnNow');
-    if (sp) sp.disabled = followReal;
-    if (now) now.style.opacity = followReal ? '.45' : '1';
   }
 
   function frame(ts) {
@@ -647,17 +655,8 @@
     var dt = Math.min(0.12, (ts - lastTs) / 1000);
     lastTs = ts;
 
-    if (followReal) {
-      var now = new Date();
-      var dayStart = WDS.getSchedule().dayStart;
-      var mins = ((now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60) - dayStart + 1440) % 1440;
-      state.t = WDS.tAt(mins);
-      if (ts - lastMinuteTick > 1000) { lastMinuteTick = ts; }
-    } else if (playing && !dragging) {
-      state.t = (state.t + dt / cycle) % 1;
-    }
-    /* 主角动作帧始终跟真实时间走，与"一天多少秒"解耦：
-       跟随墙钟时球几乎不动，但人还得在打字 / 翻身 / 打盹 */
+    if (playing && !dragging) advance();
+    /* 动作帧与时间轴解耦：1× 时球几乎不动，人照样 8fps 打字 / 翻身 */
     if (playing && !dragging) state.animClock = (state.animClock || 0) + dt;
     if (state.animClock == null) state.animClock = 0;
 
@@ -702,8 +701,6 @@
   var dragStartX = 0, dragStartMin = 0;
   cv.addEventListener('pointerdown', function (e) {
     dragging = true;
-    followReal = false;
-    $('#chkReal').checked = false;
     dragStartX = e.clientX;
     dragStartMin = state.minutes || 0;
     cv.setPointerCapture(e.pointerId);
@@ -712,33 +709,31 @@
     if (!dragging) return;
     var dmin = ((e.clientX - dragStartX) / Math.max(1, box.w)) * 700;
     var m = ((dragStartMin + dmin) % 1440 + 1440) % 1440;
-    state.t = WDS.tAt(m);
+    setTime(WDS.tAt(m));
   });
-  cv.addEventListener('pointerup', function () { dragging = false; });
-  cv.addEventListener('pointercancel', function () { dragging = false; });
+  cv.addEventListener('pointerup', function () { dragging = false; setTime(state.t); });
+  cv.addEventListener('pointercancel', function () { dragging = false; setTime(state.t); });
 
   /* ---------------- 原型控制 ---------------- */
   $('#btnPlay').addEventListener('click', function () {
     playing = !playing;
-    followReal = false;
-    $('#chkReal').checked = false;
-    if (!playing) state.playing = false; else state.playing = true;
+    state.playing = playing;
+    if (playing) setTime(state.t); else baseT = state.t;
     this.textContent = playing ? '⏸ 暂停' : '▶ 播放';
   });
-  $('#selSpeed').addEventListener('change', function () { cycle = +this.value; });
+  $('#selSpeed').addEventListener('change', function () { setTime(state.t); cycle = +this.value; setTime(state.t); });
   scrub.addEventListener('input', function () {
-    followReal = false;
-    $('#chkReal').checked = false;
-    state.t = WDS.tAt(+this.value);
+    setTime(WDS.tAt(+this.value));
     WDS.update(state);
-    scrubLabel.textContent = WDS.clockText(+this.value);
   });
-  $('#chkReal').addEventListener('change', function () { followReal = this.checked; syncFollowUI(); });
-  $('#btnNow').addEventListener('click', function () {
-    followReal = true;
-    $('#chkReal').checked = true;
-    syncFollowUI();
-  });
+  /* 一次性对齐到当前墙钟，之后继续按当前倍速自由跑 */
+  function snapNow() {
+    var now = new Date();
+    var dayStart = WDS.getSchedule().dayStart;
+    var mins = ((now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60) - dayStart + 1440) % 1440;
+    setTime(WDS.tAt(mins));
+  }
+  $('#btnNow').addEventListener('click', snapNow);
   $('#selDock').addEventListener('change', function () {
     stage.style.setProperty('--dock', this.value + 'px');
     requestAnimationFrame(fitCanvas);
@@ -770,10 +765,11 @@
   if (qs.get('still')) document.body.classList.add('still');
   if (qs.get('mode')) setMode(qs.get('mode'));
   if (qs.get('dock')) { stage.style.setProperty('--dock', qs.get('dock') + 'px'); $('#selDock').value = qs.get('dock'); }
-  if (qs.get('t')) { state.t = WDS.tAt(+qs.get('t')); WDS.update(state); followReal = false; $('#chkReal').checked = false; }
+  if (qs.get('speed')) { cycle = +qs.get('speed'); $('#selSpeed').value = qs.get('speed'); }
+  if (qs.get('t')) { setTime(WDS.tAt(+qs.get('t'))); WDS.update(state); }
+  else { snapNow(); WDS.update(state); }
   if (qs.get('play') === '0') { playing = false; $('#btnPlay').textContent = '▶ 播放'; }
 
-  syncFollowUI();
   fitCanvas();
 })();
 </script>
