@@ -334,6 +334,7 @@
       <span class="tag">原型控制</span>
       <button id="btnPlay">⏸ 暂停</button>
       <select id="selSpeed">
+        <option value="86400">真实 1×（24 小时 / 天）</option>
         <option value="15">15 秒 / 天（很快）</option>
         <option value="45" selected>45 秒 / 天</option>
         <option value="90">90 秒 / 天</option>
@@ -341,7 +342,8 @@
       </select>
       <input type="range" id="scrub" min="0" max="1439" value="540">
       <span class="mono" id="scrubLabel">09:00</span>
-      <label><input type="checkbox" id="chkReal"> 跟随当前时间</label>
+      <label><input type="checkbox" id="chkReal" checked> 跟随当前时间</label>
+      <button id="btnNow">回到现在</button>
       <span class="tag" id="dbg">dial --</span>
       <label>胶囊高度
         <select id="selDock">
@@ -446,7 +448,7 @@
   var playing = true;
   var cycle = 45;          /* 秒 / 一整天 */
   var dragging = false;
-  var followReal = false;
+  var followReal = true;   /* 默认跟真实墙钟，拖动时自动暂停跟随 */
   var lastTs = 0;
   var lastMinuteTick = 0;
 
@@ -631,6 +633,13 @@
     scrubLabel.textContent = WDS.clockText(m);
   }
 
+  function syncFollowUI() {
+    var sp = document.getElementById('selSpeed');
+    var now = document.getElementById('btnNow');
+    if (sp) sp.disabled = followReal;
+    if (now) now.style.opacity = followReal ? '.45' : '1';
+  }
+
   function frame(ts) {
     requestAnimationFrame(frame);
     if (document.hidden) { lastTs = ts; return; }
@@ -646,8 +655,10 @@
       if (ts - lastMinuteTick > 1000) { lastMinuteTick = ts; }
     } else if (playing && !dragging) {
       state.t = (state.t + dt / cycle) % 1;
-      state.animClock = (state.animClock || 0) + dt;
     }
+    /* 主角动作帧始终跟真实时间走，与"一天多少秒"解耦：
+       跟随墙钟时球几乎不动，但人还得在打字 / 翻身 / 打盹 */
+    if (playing && !dragging) state.animClock = (state.animClock || 0) + dt;
     if (state.animClock == null) state.animClock = 0;
 
     WDS.update(state);
@@ -722,7 +733,12 @@
     WDS.update(state);
     scrubLabel.textContent = WDS.clockText(+this.value);
   });
-  $('#chkReal').addEventListener('change', function () { followReal = this.checked; });
+  $('#chkReal').addEventListener('change', function () { followReal = this.checked; syncFollowUI(); });
+  $('#btnNow').addEventListener('click', function () {
+    followReal = true;
+    $('#chkReal').checked = true;
+    syncFollowUI();
+  });
   $('#selDock').addEventListener('change', function () {
     stage.style.setProperty('--dock', this.value + 'px');
     requestAnimationFrame(fitCanvas);
@@ -754,9 +770,10 @@
   if (qs.get('still')) document.body.classList.add('still');
   if (qs.get('mode')) setMode(qs.get('mode'));
   if (qs.get('dock')) { stage.style.setProperty('--dock', qs.get('dock') + 'px'); $('#selDock').value = qs.get('dock'); }
-  if (qs.get('t')) { state.t = WDS.tAt(+qs.get('t')); WDS.update(state); }
+  if (qs.get('t')) { state.t = WDS.tAt(+qs.get('t')); WDS.update(state); followReal = false; $('#chkReal').checked = false; }
   if (qs.get('play') === '0') { playing = false; $('#btnPlay').textContent = '▶ 播放'; }
 
+  syncFollowUI();
   fitCanvas();
 })();
 </script>
