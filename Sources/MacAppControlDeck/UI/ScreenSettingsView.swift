@@ -327,6 +327,14 @@ struct ScreenSettingsView: View {
                               selection: $capsule.height)
                         .disabled(capsule.module != ScreenCapsuleConfig.moduleCapsule)
                 }
+                settingRow("胶囊圆角") {
+                    segmented([("pill", "全圆"), ("card", "与卡片一致"), ("soft", "小圆角")],
+                              selection: $capsule.radius)
+                        .disabled(capsule.module != ScreenCapsuleConfig.moduleCapsule)
+                    Text("「与卡片一致」会跟随时钟 / 月历 / 天气三张卡的圆角，整块屏幕风格更统一。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
 
                 Divider()
 

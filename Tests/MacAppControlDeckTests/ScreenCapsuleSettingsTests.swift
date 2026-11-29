@@ -77,6 +77,25 @@ final class ScreenCapsuleSettingsTests: XCTestCase {
         XCTAssertEqual(config.dockHeightValue, 120)
     }
 
+    func testConfigNormalizesInvalidRadius() {
+        let config = ScreenCapsuleConfig(module: "capsule", height: "m", radius: "huge",
+                                         starts: CapsuleSchedule.defaultStarts).normalized
+        XCTAssertEqual(config.radius, "pill", "未知圆角回落成全圆")
+    }
+
+    func testDefaultRadiusIsPill() {
+        XCTAssertEqual(ScreenCapsuleConfig.default.radius, "pill")
+        XCTAssertEqual(ScreenCapsuleConfig(module: "capsule", height: "m",
+                                           radius: "card", starts: CapsuleSchedule.defaultStarts).radius, "card")
+    }
+
+    func testDecodingWithoutRadiusFallsBackToPill() throws {
+        let json = #"{"module":"capsule","height":"l","starts":[510,570,600,720,840,1260,1290]}"#
+        let config = try JSONDecoder().decode(ScreenCapsuleConfig.self, from: Data(json.utf8))
+        XCTAssertEqual(config.radius, "pill")
+        XCTAssertEqual(config.height, "l")
+    }
+
     func testHeightTiers() {
         XCTAssertEqual(ScreenCapsuleConfig(module: "capsule", height: "s",
                                            starts: CapsuleSchedule.defaultStarts).dockHeightValue, 104)

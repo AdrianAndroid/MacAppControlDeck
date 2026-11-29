@@ -116,6 +116,7 @@
     background: var(--bg);
     background-image: radial-gradient(120% 90% at 50% 0%, var(--bg) 0%, var(--bg-2) 100%);
     --dock-h: 120px;
+    --card-radius: calc(var(--u) * 4);
     --u: calc(clamp(3.2px, 1.55vmin, 6.4px) * var(--scale));
     /* 视口内边距：Mac 端可分别设置上 / 右 / 下 / 左，默认 0 即铺满视口。
        不再自动叠加 safe-area：刘海/圆角留白用内边距手动加，0 就是真正的 0。 */
@@ -686,7 +687,7 @@
     display: block;
     height: clamp(76px, var(--capsule-h, 120px), 42vh);
     padding: calc(var(--u) * .55);
-    border-radius: 999px;
+    border-radius: var(--capsule-radius, 999px);
     background: linear-gradient(178deg, var(--ring-1) 0%, var(--ring-1) 42%, var(--ring-2) 100%);
     box-shadow: 0 8px 18px -12px rgba(0, 0, 0, .30),
                 0 2px 5px -3px rgba(0, 0, 0, .16),
@@ -695,7 +696,11 @@
                 inset 0 3px 7px rgba(0, 0, 0, .08);
     transition: background .6s ease;
   }
-  #capsuleCv { display: block; width: 100%; height: 100%; border-radius: 999px; }
+  #capsuleCv { display: block; width: 100%; height: 100%; border-radius: inherit; }
+  /* 胶囊圆角三档：全圆 / 与三张卡一致 / 小圆角 */
+  #frame[data-capsule-radius="pill"] { --capsule-radius: 999px; }
+  #frame[data-capsule-radius="card"] { --capsule-radius: var(--card-radius); }
+  #frame[data-capsule-radius="soft"] { --capsule-radius: calc(var(--u) * 1.4); }
   /* 胶囊模式下天气列跨两行变高，把预报块推到底部，顶部留白 */
   /* 上半是当前天气，预报块在剩余空间里垂直居中：上下留白对称，不会在中间挖一个洞 */
   #frame[data-module="capsule"] .wx-block {
@@ -726,7 +731,7 @@
   #frame[data-module="capsule"] .wx-col {
     background: var(--card-bg);
     border: 1px solid var(--card-line);
-    border-radius: calc(var(--u) * 4);
+    border-radius: var(--card-radius);
     box-shadow: var(--card-shadow);
     padding: calc(var(--u) * 1.1) calc(var(--u) * 1.4);
     transition: background .6s ease, border-color .6s ease, box-shadow .6s ease;
@@ -761,10 +766,49 @@
     #frame[data-module="capsule"][data-weather="off"] .capsule-dock { grid-column: 1 / span 2; }
   }
   @media (orientation: portrait) {
-    #frame[data-module="capsule"] .capsule-dock {
-      display: block; height: clamp(72px, var(--capsule-h, 120px), 30vh);
-      margin-top: calc(var(--u) * 1.2);
+    /* 竖屏胶囊模式：时钟 / 天气 / 月历 / 胶囊 四行，各拿各的高度。
+       旧写法沿用 flex 的百分比高度，胶囊会压在月历上、月历格再互相叠。 */
+    #frame[data-module="capsule"] .stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: calc(var(--u) * 20) auto minmax(0, 1fr) auto;
+      gap: calc(var(--u) * 1.3);
+      align-content: stretch;
     }
+    #frame[data-module="capsule"] .clock-col { grid-column: 1; grid-row: 1; }
+    #frame[data-module="capsule"] .wx-col { grid-column: 1; grid-row: 2; }
+    #frame[data-module="capsule"] .cal-col { grid-column: 1; grid-row: 3; }
+    #frame[data-module="capsule"] .capsule-dock {
+      display: block;
+      grid-column: 1; grid-row: 4;
+      height: clamp(72px, var(--capsule-h, 120px), 26vh);
+      margin: 0;
+    }
+    /* 竖屏窄高：小时条最不值钱，让出来的高度给月历 */
+    #frame[data-module="capsule"] .wx-hours { display: none !important; }
+    #frame[data-module="capsule"] .wx-block { margin-top: calc(var(--u) * 1); margin-bottom: 0; }
+    /* 竖屏要腾高度给月历：天气卡收紧字号与行距，但不能裁字 */
+    #frame[data-module="capsule"] .wx-icon { width: calc(var(--u) * 6.6); height: calc(var(--u) * 6.6); }
+    #frame[data-module="capsule"] .wx-temp { font-size: calc(var(--u) * 6); }
+    #frame[data-module="capsule"] .wx-hero { margin-top: calc(var(--u) * .2); }
+    #frame[data-module="capsule"] .wx-feels { font-size: calc(var(--u) * 2.5); margin-top: 0; }
+    #frame[data-module="capsule"] .wx-day { font-size: calc(var(--u) * 2.7); padding: calc(var(--u) * .55) 0; }
+    #frame[data-module="capsule"] .wx-day .i { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); }
+    #frame[data-module="capsule"] .wx-foot { margin-top: calc(var(--u) * .4); }
+    #frame[data-module="capsule"] .cal-col { min-height: 0; }
+    /* 竖屏只留三天预报：再往下排就把月历挤成"数字叠字" */
+    #frame[data-module="capsule"] .wx-day:nth-child(n + 4) { display: none; }
+    #frame[data-module="capsule"] .wx-days { gap: 0; }
+    /* 月历在竖屏收紧单元格，保证 5 行不互相压 */
+    #frame[data-module="capsule"] .cell { font-size: calc(var(--u) * 2.6); }
+    #frame[data-module="capsule"] .cell span { width: 1.75em; height: 1.75em; }
+    #frame[data-module="capsule"] .dow { margin-bottom: calc(var(--u) * .4); }
+    #frame[data-module="capsule"] .mon { margin-bottom: calc(var(--u) * 1); }
+    #frame[data-module="capsule"] .grid { row-gap: calc(var(--u) * .5); }
+    /* 天气卡文字在窄屏不再被裁：允许换行，卡片高度按内容撑开 */
+    #frame[data-module="capsule"] .wx-meta { flex-wrap: wrap; white-space: normal; row-gap: calc(var(--u) * .4); }
+    #frame[data-module="capsule"] .wx-col { overflow: visible; }
+    #frame[data-module="capsule"] .wx-day .d { white-space: normal; }
     #frame[data-module="capsule"] .cd-dock { display: none; }
   }
   @media (orientation: portrait) {
@@ -2491,6 +2535,8 @@
     var changed = next !== moduleName;
     moduleName = next;
     frameEl.dataset.module = next;
+
+    frameEl.dataset.capsuleRadius = ({ pill: 'pill', card: 'card', soft: 'soft' })[cfg.radius] || 'pill';
 
     var h = ({ s: 104, m: 120, l: 150 })[cfg.height] || 120;
     if (h !== lastDockHeight) {

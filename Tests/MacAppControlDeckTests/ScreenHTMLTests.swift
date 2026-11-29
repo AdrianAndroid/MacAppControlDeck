@@ -102,7 +102,7 @@ final class ScreenHTMLTests: XCTestCase {
             XCTAssertTrue(ScreenHTML.content.contains("\(token):"), "缺少卡片材质令牌 \(token)")
         }
         XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .clock-col"))
-        XCTAssertTrue(ScreenHTML.content.contains("border-radius: calc(var(--u) * 4)"))
+        XCTAssertTrue(ScreenHTML.content.contains("border-radius: var(--card-radius)"))
         // pets 模式不能吃到卡片底色，否则会回归成"贴图上的方盒子"
         XCTAssertTrue(ScreenHTML.content.contains("--card-bg: transparent"))
     }
@@ -116,6 +116,21 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertFalse(ScreenHTML.content.contains("ctx.fillStyle = '#fff'"),
                        "表盘颜色不能写死白色")
         XCTAssertTrue(ScreenHTML.content.contains("getPropertyValue('--ink').trim()"))
+    }
+
+    func testCapsuleRadiusTiersUseSharedCardRadius() {
+        // 胶囊圆角三档：全圆 / 与卡片一致 / 小圆角；「与卡片一致」必须复用同一个卡片圆角令牌
+        XCTAssertTrue(ScreenHTML.content.contains("--card-radius: calc(var(--u) * 4)"))
+        XCTAssertTrue(ScreenHTML.content.contains("border-radius: var(--card-radius)"))
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-capsule-radius=\"card\"] { --capsule-radius: var(--card-radius); }"))
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-capsule-radius=\"soft\"]"))
+        XCTAssertTrue(ScreenHTML.content.contains("#capsuleCv { display: block; width: 100%; height: 100%; border-radius: inherit; }"))
+    }
+
+    func testPortraitCapsuleLayoutIsGridBased() {
+        // 竖屏曾经沿用 flex 百分比高度，胶囊压住月历、月历格互相叠；必须走四行 grid
+        XCTAssertTrue(ScreenHTML.content.contains("grid-template-rows: calc(var(--u) * 20) auto minmax(0, 1fr) auto"))
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .wx-hours { display: none !important; }"))
     }
 
     func testPanelSupportsQRCodeAutoPairing() {

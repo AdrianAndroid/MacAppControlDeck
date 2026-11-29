@@ -90,22 +90,44 @@ struct ScreenCapsuleConfig: Codable, Equatable {
     var module: String
     /// 胶囊高度档位：s / m / l → 104 / 120 / 150 px。
     var height: String
+    /// 胶囊圆角：pill（全圆）/ card（与其它卡片一致）/ soft（小圆角）。
+    var radius: String = "pill"
     /// 七段起始钟点（分钟）。
     var starts: [Int]
 
     static let validModules = [modulePets, moduleCapsule]
     static let validHeights = ["s", "m", "l"]
+    static let validRadii = ["pill", "card", "soft"]
+    static let radiusLabels = ["pill": "全圆", "card": "与卡片一致", "soft": "小圆角"]
     static let heightLabels = ["s": "低（104）", "m": "中（120）", "l": "高（150）"]
     static let dockHeight: [String: Int] = ["s": 104, "m": 120, "l": 150]
 
     static let `default` = ScreenCapsuleConfig(module: modulePets,
                                                height: "m",
+                                               radius: "pill",
                                                starts: CapsuleSchedule.defaultStarts)
+
+    init(module: String, height: String, radius: String = "pill", starts: [Int]) {
+        self.module = module
+        self.height = height
+        self.radius = radius
+        self.starts = starts
+    }
+
+    /// 老客户端的响应里没有 `radius`，解码时按「全圆」兜底，避免整包解析失败。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        module = try container.decode(String.self, forKey: .module)
+        height = try container.decode(String.self, forKey: .height)
+        radius = try container.decodeIfPresent(String.self, forKey: .radius) ?? "pill"
+        starts = try container.decode([Int].self, forKey: .starts)
+    }
 
     var normalized: ScreenCapsuleConfig {
         var value = self
         if !Self.validModules.contains(value.module) { value.module = Self.modulePets }
         if !Self.validHeights.contains(value.height) { value.height = "m" }
+        if !Self.validRadii.contains(value.radius) { value.radius = "pill" }
         value.starts = CapsuleSchedule.normalize(value.starts).starts
         return value
     }
@@ -119,6 +141,7 @@ final class ScreenCapsuleSettings: ObservableObject {
     private enum Key {
         static let module = "screen.capsule.module"
         static let height = "screen.capsule.height"
+        static let radius = "screen.capsule.radius"
         static let starts = "screen.capsule.starts"
     }
 
@@ -127,6 +150,7 @@ final class ScreenCapsuleSettings: ObservableObject {
 
     @Published var module: String { didSet { save(Key.module, module) } }
     @Published var height: String { didSet { save(Key.height, height) } }
+    @Published var radius: String { didSet { save(Key.radius, radius) } }
     @Published var starts: [Int] { didSet { save(Key.starts, starts) } }
 
     init(defaults: UserDefaults = .standard) {
@@ -136,6 +160,8 @@ final class ScreenCapsuleSettings: ObservableObject {
         module = ScreenCapsuleConfig.validModules.contains(storedModule) ? storedModule : ScreenCapsuleConfig.modulePets
         let storedHeight = defaults.string(forKey: Key.height) ?? fallback.height
         height = ScreenCapsuleConfig.validHeights.contains(storedHeight) ? storedHeight : "m"
+        let storedRadius = defaults.string(forKey: Key.radius) ?? fallback.radius
+        radius = ScreenCapsuleConfig.validRadii.contains(storedRadius) ? storedRadius : "pill"
         if let stored = defaults.array(forKey: Key.starts) as? [Int], stored.count == CapsuleSchedule.stageCount {
             starts = CapsuleSchedule.normalize(stored).starts
         } else {
@@ -145,7 +171,7 @@ final class ScreenCapsuleSettings: ObservableObject {
     }
 
     var config: ScreenCapsuleConfig {
-        ScreenCapsuleConfig(module: module, height: height, starts: starts).normalized
+        ScreenCapsuleConfig(module: module, height: height, radius: radius, starts: starts).normalized
     }
 
     /// 整表替换：先校验再落盘。非法输入抛错且不改动现有作息。
