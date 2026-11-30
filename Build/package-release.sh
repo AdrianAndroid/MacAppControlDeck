@@ -85,6 +85,10 @@ if [[ "$ARCH" == "universal" ]]; then
   lipo -create "$BIN_ARM/KeySender" "$BIN_X86/KeySender" -output "$APP/Contents/MacOS/KeySender.tmp" \
     && mv "$APP/Contents/MacOS/KeySender.tmp" "$APP/Contents/MacOS/KeySender"
 
+  # lipo 会把单架构产物上由 deck_embed_sparkle 加过的 rpath 丢掉：合并后必须补回来，
+  # 否则 universal 包启动即 dyld: Library not loaded @rpath/Sparkle.framework。
+  deck_ensure_frameworks_rpath "$APP/Contents/MacOS/$APP_NAME"
+
   echo "==> 校验架构"
   ACTUAL=$(lipo -archs "$APP/Contents/MacOS/$APP_NAME")
   if [[ "$ACTUAL" != *"arm64"* || "$ACTUAL" != *"x86_64"* ]]; then
@@ -96,6 +100,8 @@ else
   BIN_DIR="$DECK_LAST_BIN_DIR"
   echo "==> 组装 $APP"
   assemble_app "$APP" "$BIN_DIR" "$OUT"
+
+  deck_ensure_frameworks_rpath "$APP/Contents/MacOS/$APP_NAME"
 
   echo "==> 校验架构"
   ACTUAL=$(lipo -archs "$APP/Contents/MacOS/$APP_NAME")

@@ -98,6 +98,16 @@ deck_sparkle_framework() {
   return 1
 }
 
+# 确保可执行文件带 @executable_path/../Frameworks 这条 rpath（幂等）。
+# lipo 合并多架构会把单架构上补过的 rpath 丢掉，必须合并后再补一次。
+deck_ensure_frameworks_rpath() {
+  local executable="$1"
+  [[ -f "$executable" ]] || return 0
+  if ! otool -l "$executable" | grep -q '@executable_path/../Frameworks'; then
+    install_name_tool -add_rpath '@executable_path/../Frameworks' "$executable"
+  fi
+}
+
 deck_embed_sparkle() {
   local app="$1"
   local bin_dir="$2"
