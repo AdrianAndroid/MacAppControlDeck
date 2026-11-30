@@ -113,6 +113,57 @@
     --card-shadow: 0 20px 44px -30px rgba(32, 36, 32, .52);
     --wx-asset-filter: none;
   }
+  :root[data-theme="office-noon"], #frame[data-theme="office-noon"] {
+    color-scheme: light;
+    --bg: #efe7d5; --bg-2: #e6ddc8; --ink: #262016;
+    --ink-92: rgba(38, 32, 22, .92); --ink-82: rgba(38, 32, 22, .82);
+    --muted: #5f5747;
+    --ink-72: rgba(38, 32, 22, .72); --ink-38: rgba(38, 32, 22, .38);
+    --tint-1: rgba(0, 0, 0, .035); --tint-2: rgba(0, 0, 0, .05);
+    --tint-3: rgba(0, 0, 0, .07); --tint-4: rgba(0, 0, 0, .09);
+    --tint-5: rgba(0, 0, 0, .10); --tint-6: rgba(0, 0, 0, .12);
+    --chrome-bg: rgba(252, 249, 242, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #f7f1e3; --ring-2: #e4dbc7;
+    --card-bg: rgba(255, 255, 255, .5);
+    --card-line: rgba(38, 32, 22, .055);
+    --card-shadow: 0 20px 44px -30px rgba(38, 32, 22, .55);
+    --wx-asset-filter: none;
+  }
+  :root[data-theme="office-golden"], #frame[data-theme="office-golden"] {
+    color-scheme: light;
+    --bg: #ebdfcd; --bg-2: #e1d3bd; --ink: #241d12;
+    --ink-92: rgba(36, 29, 18, .92); --ink-82: rgba(36, 29, 18, .82);
+    --muted: #5d513f;
+    --ink-72: rgba(36, 29, 18, .72); --ink-38: rgba(36, 29, 18, .38);
+    --tint-1: rgba(0, 0, 0, .04); --tint-2: rgba(0, 0, 0, .055);
+    --tint-3: rgba(0, 0, 0, .075); --tint-4: rgba(0, 0, 0, .095);
+    --tint-5: rgba(0, 0, 0, .105); --tint-6: rgba(0, 0, 0, .125);
+    --chrome-bg: rgba(251, 247, 240, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #f5ecdb; --ring-2: #ddceb6;
+    --card-bg: rgba(255, 255, 255, .47);
+    --card-line: rgba(36, 29, 18, .055);
+    --card-shadow: 0 20px 44px -30px rgba(36, 29, 18, .55);
+    --wx-asset-filter: none;
+  }
+  :root[data-theme="office-overtime"], #frame[data-theme="office-overtime"] {
+    color-scheme: light;
+    --bg: #ded9d2; --bg-2: #d3cdc5; --ink: #211d17;
+    --ink-92: rgba(33, 29, 23, .92); --ink-82: rgba(33, 29, 23, .82);
+    --muted: #58524a;
+    --ink-72: rgba(33, 29, 23, .72); --ink-38: rgba(33, 29, 23, .38);
+    --tint-1: rgba(0, 0, 0, .04); --tint-2: rgba(0, 0, 0, .055);
+    --tint-3: rgba(0, 0, 0, .075); --tint-4: rgba(0, 0, 0, .095);
+    --tint-5: rgba(0, 0, 0, .105); --tint-6: rgba(0, 0, 0, .125);
+    --chrome-bg: rgba(247, 245, 242, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #ebe7e1; --ring-2: #d3ccc2;
+    --card-bg: rgba(255, 255, 255, .46);
+    --card-line: rgba(33, 29, 23, .052);
+    --card-shadow: 0 20px 44px -30px rgba(33, 29, 23, .52);
+    --wx-asset-filter: none;
+  }
   :root[data-theme="office-pm"], #frame[data-theme="office-pm"] {
     color-scheme: light;
     --bg: #e7e3db; --bg-2: #ddd8ce; --ink: #241f18;
@@ -2714,8 +2765,10 @@
 
   /* ---- 页面主题：QA 参数 > 手动选择 > 天气联动 > 场景与时段 ----
      引擎 state.theme 仍只返回 light/dusk/dark，仅供画房间色调；页面换肤在这里细分成 9 套。 */
-  var THEME_IDS = ['morning', 'metro', 'office-am', 'office-pm', 'rain', 'snow', 'mist', 'dusk', 'dark'];
-  var LIGHT_FAMILY = { morning: 1, metro: 1, 'office-am': 1, 'office-pm': 1 };
+  var THEME_IDS = ['morning', 'metro', 'office-am', 'office-noon', 'office-pm',
+                   'office-golden', 'office-overtime', 'rain', 'snow', 'mist', 'dusk', 'dark'];
+  var LIGHT_FAMILY = { morning: 1, metro: 1, 'office-am': 1, 'office-noon': 1,
+                       'office-pm': 1, 'office-golden': 1, 'office-overtime': 1 };
   /* queryParam 在上一个 IIFE 里，这里自带一份极简版读 QA 参数 */
   var qaTheme = '';
   try {
@@ -2727,7 +2780,13 @@
   function sceneTheme() {
     switch (state.sceneId) {
       case 'metroAM': return 'metro';
-      case 'office': return state.clock < 840 ? 'office-am' : 'office-pm';
+      case 'office':
+        /* 上班时间五个时段：上午 / 午休 / 午后 / 收尾（17:00）/ 加班（19:00） */
+        if (state.clock < 720) { return 'office-am'; }
+        if (state.clock < 840) { return 'office-noon'; }
+        if (state.clock < 1020) { return 'office-pm'; }
+        if (state.clock < 1140) { return 'office-golden'; }
+        return 'office-overtime';
       case 'metroPM': return 'dusk';
       case 'night': return 'dark';
       default: return 'morning';

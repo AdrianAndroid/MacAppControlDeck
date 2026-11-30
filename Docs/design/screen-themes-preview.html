@@ -26,7 +26,7 @@
   .rule b { color: var(--ink); font-weight: 600; }
   .grid {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, 1fr);
     gap: 24px;
   }
   .card {
@@ -47,12 +47,12 @@
 </head>
 <body>
 <header>
-  <h1>副屏时间胶囊 · 9 套页面主题</h1>
-  <span>原型图 · 1194×834 横屏 · 与真机同一份页面</span>
+  <h1>副屏时间胶囊 · 12 套页面主题</h1>
+  <span>原型图 · 1194×834 横屏 · 上班时间细分 5 段</span>
 </header>
 <div class="rule">
   <span><b>解析优先级</b>：手动选择 &gt; 天气联动（雨/雪/雾，仅白天）&gt; 场景+时段</span>
-  <span><b>办公室</b>：14:00 分界，上午冷白 / 午后暖灰</span>
+  <span><b>上班时间</b>：上午冷白 → 午休暖阳 → 午后暖灰 → 收尾琥珀(17:00) → 加班暖灰(19:00)</span>
   <span><b>夜间</b>：不被天气改写</span>
 </div>
 
@@ -71,7 +71,6 @@
       </div>
     </div>
   </div>
-
   <div class="card">
     <img class="shot" src="../verification/screen-themes/metro.png" alt="metro">
     <div class="meta">
@@ -86,13 +85,12 @@
       </div>
     </div>
   </div>
-
   <div class="card">
     <img class="shot" src="../verification/screen-themes/office-am.png" alt="office-am">
     <div class="meta">
       <div>
         <div class="name">办公上午冷白</div>
-        <div class="id">office-am · 10:00–14:00</div>
+        <div class="id">office-am · 10:00–12:00</div>
       </div>
       <div class="swatches">
         <span class="sw" style="background:#e9ebe8"></span>
@@ -101,13 +99,26 @@
       </div>
     </div>
   </div>
-
+  <div class="card">
+    <img class="shot" src="../verification/screen-themes/office-noon.png" alt="office-noon">
+    <div class="meta">
+      <div>
+        <div class="name">午休暖阳</div>
+        <div class="id">office-noon · 12:00–14:00</div>
+      </div>
+      <div class="swatches">
+        <span class="sw" style="background:#efe7d5"></span>
+        <span class="sw" style="background:#ded2b8"></span>
+        <span class="sw" style="background:#262016"></span>
+      </div>
+    </div>
+  </div>
   <div class="card">
     <img class="shot" src="../verification/screen-themes/office-pm.png" alt="office-pm">
     <div class="meta">
       <div>
         <div class="name">办公午后暖灰</div>
-        <div class="id">office-pm · 14:00–21:00</div>
+        <div class="id">office-pm · 14:00–17:00</div>
       </div>
       <div class="swatches">
         <span class="sw" style="background:#e7e3db"></span>
@@ -116,7 +127,34 @@
       </div>
     </div>
   </div>
-
+  <div class="card">
+    <img class="shot" src="../verification/screen-themes/office-golden.png" alt="office-golden">
+    <div class="meta">
+      <div>
+        <div class="name">收尾琥珀</div>
+        <div class="id">office-golden · 17:00–19:00</div>
+      </div>
+      <div class="swatches">
+        <span class="sw" style="background:#ebdfcd"></span>
+        <span class="sw" style="background:#dccdba"></span>
+        <span class="sw" style="background:#241d12"></span>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <img class="shot" src="../verification/screen-themes/office-overtime.png" alt="office-overtime">
+    <div class="meta">
+      <div>
+        <div class="name">加班暖灰</div>
+        <div class="id">office-overtime · 19:00–21:00</div>
+      </div>
+      <div class="swatches">
+        <span class="sw" style="background:#ded9d2"></span>
+        <span class="sw" style="background:#cbc6be"></span>
+        <span class="sw" style="background:#211d17"></span>
+      </div>
+    </div>
+  </div>
   <div class="card">
     <img class="shot" src="../verification/screen-themes/rain.png" alt="rain">
     <div class="meta">
@@ -131,7 +169,6 @@
       </div>
     </div>
   </div>
-
   <div class="card">
     <img class="shot" src="../verification/screen-themes/snow.png" alt="snow">
     <div class="meta">
@@ -146,7 +183,6 @@
       </div>
     </div>
   </div>
-
   <div class="card">
     <img class="shot" src="../verification/screen-themes/mist.png" alt="mist">
     <div class="meta">
@@ -161,7 +197,6 @@
       </div>
     </div>
   </div>
-
   <div class="card">
     <img class="shot" src="../verification/screen-themes/dusk.png" alt="dusk">
     <div class="meta">
@@ -176,7 +211,6 @@
       </div>
     </div>
   </div>
-
   <div class="card">
     <img class="shot" src="../verification/screen-themes/dark.png" alt="dark">
     <div class="meta">

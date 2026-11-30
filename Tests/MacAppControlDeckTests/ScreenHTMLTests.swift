@@ -250,7 +250,8 @@ final class ScreenHTMLTests: XCTestCase {
     }
 
     func testScreenThemeBlocksDefineFullTokens() throws {
-        let lightFamily: Set<String> = ["morning", "light", "metro", "office-am", "office-pm", "rain", "snow", "mist"]
+        let lightFamily: Set<String> = ["morning", "light", "metro", "office-am", "office-noon",
+                                         "office-pm", "office-golden", "office-overtime", "rain", "snow", "mist"]
         let darkFamily: Set<String> = ["dusk", "dark"]
         let lightTokens = ["--bg:", "--bg-2:", "--ink:", "--ink-92:", "--ink-82:", "--muted:",
                            "--ink-72:", "--ink-38:", "--chrome-bg:", "--frame-rgb:",
@@ -270,7 +271,8 @@ final class ScreenHTMLTests: XCTestCase {
     }
 
     func testScreenThemeAssetFilterFollowsFamily() throws {
-        for id in ["morning", "light", "metro", "office-am", "office-pm", "rain", "snow", "mist"] {
+        for id in ["morning", "light", "metro", "office-am", "office-noon", "office-pm",
+                   "office-golden", "office-overtime", "rain", "snow", "mist"] {
             let block = try themeBlock(id)
             XCTAssertTrue(block.contains("--wx-asset-filter: none"), "浅色主题 \(id) 必须关闭图标反相")
         }
@@ -282,7 +284,8 @@ final class ScreenHTMLTests: XCTestCase {
 
     func testScreenThemeTextContrastMeetsAA() throws {
         // ink 与 bg 的对比度：正文级别至少 4.5:1，防止再出现「看不见」的主题。
-        let ids = ["morning", "light", "metro", "office-am", "office-pm", "rain", "snow", "mist", "dusk", "dark"]
+        let ids = ["morning", "light", "metro", "office-am", "office-noon", "office-pm",
+                   "office-golden", "office-overtime", "rain", "snow", "mist", "dusk", "dark"]
         for id in ids {
             let block = try themeBlock(id)
             let bg = try hexToken("bg", in: block)
@@ -312,7 +315,12 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("window.DECK_WX_THEME"), "天气族主题通道缺失")
         XCTAssertTrue(ScreenHTML.content.contains("LIGHT_FAMILY[base]"), "天气联动只允许覆盖白天族")
         XCTAssertTrue(ScreenHTML.content.contains("wxThemeChannel.seen >= 2"), "天气族切换必须有迟滞")
-        XCTAssertTrue(ScreenHTML.content.contains("case 'office': return state.clock < 840"), "办公室主题必须按 14:00 分时段")
+        XCTAssertTrue(ScreenHTML.content.contains("if (state.clock < 720) { return 'office-am'; }"),
+                      "办公室必须细分上班时段")
+        XCTAssertTrue(ScreenHTML.content.contains("if (state.clock < 1020) { return 'office-pm'; }"),
+                      "午后到 17:00 前仍是 office-pm")
+        XCTAssertTrue(ScreenHTML.content.contains("return 'office-overtime';"),
+                      "19:00 之后进入加班主题")
         XCTAssertTrue(ScreenHTML.content.contains("theme === lastAppliedTheme"), "重复主题不应反复写 DOM")
     }
 }

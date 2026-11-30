@@ -29,7 +29,8 @@ struct ScreenDisplayConfig: Codable, Equatable {
     static let validPetIDs = ["cat", "dog", "robot", "capybara"]
     static let validIntervals = [30, 60, 300, 900]
     /// `auto` + 副屏页面全部主题；与 ScreenHTML 的 data-theme 块保持同步（测试校验）。
-    static let validThemes = ["auto", "morning", "metro", "office-am", "office-pm",
+    static let validThemes = ["auto", "morning", "metro", "office-am", "office-noon",
+                              "office-pm", "office-golden", "office-overtime",
                               "rain", "snow", "mist", "dusk", "dark"]
 
     var normalized: ScreenDisplayConfig {

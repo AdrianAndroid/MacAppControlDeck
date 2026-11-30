@@ -75,6 +75,8 @@
     <span>10:00 上午</span>
     <span>12:00 午休</span>
     <span>14:00 午后</span>
+    <span>17:00 收尾</span>
+    <span>19:00 加班</span>
     <span>21:00 通勤</span>
     <span>21:30 到家</span>
   </div>
@@ -82,13 +84,15 @@
 <script>
   /* 一天的真实阶段（与 capsule 默认作息一致），主题按「场景 + 时段」推导。 */
   var STAGES = [
-    { start: 510,  end: 570,  name: '起床',     theme: '晨光暖米',   id: 'morning',   img: 'morning' },
-    { start: 570,  end: 600,  name: '早高峰通勤', theme: '地铁冷青',   id: 'metro',     img: 'metro' },
-    { start: 600,  end: 720,  name: '上午工作',   theme: '办公上午冷白', id: 'office-am', img: 'office-am' },
-    { start: 720,  end: 840,  name: '中午休息',   theme: '办公上午冷白', id: 'office-am', img: 'office-am' },
-    { start: 840,  end: 1260, name: '下午工作',   theme: '办公午后暖灰', id: 'office-pm', img: 'office-pm' },
-    { start: 1260, end: 1290, name: '晚高峰通勤', theme: '黄昏暖灰',   id: 'dusk',      img: 'dusk' },
-    { start: 1290, end: 1410, name: '回家休息',   theme: '夜晚深灰',   id: 'dark',      img: 'dark' }
+    { start: 510,  end: 570,  name: '起床',       theme: '晨光暖米',     id: 'morning',         img: 'morning' },
+    { start: 570,  end: 600,  name: '早高峰通勤', theme: '地铁冷青',     id: 'metro',           img: 'metro' },
+    { start: 600,  end: 720,  name: '上午工作',   theme: '办公上午冷白', id: 'office-am',       img: 'office-am' },
+    { start: 720,  end: 840,  name: '中午休息',   theme: '午休暖阳',     id: 'office-noon',     img: 'office-noon' },
+    { start: 840,  end: 1020, name: '下午工作',   theme: '办公午后暖灰', id: 'office-pm',       img: 'office-pm' },
+    { start: 1020, end: 1140, name: '收尾',       theme: '收尾琥珀',     id: 'office-golden',   img: 'office-golden' },
+    { start: 1140, end: 1260, name: '加班',       theme: '加班暖灰',     id: 'office-overtime', img: 'office-overtime' },
+    { start: 1260, end: 1290, name: '晚高峰通勤', theme: '黄昏暖灰',     id: 'dusk',            img: 'dusk' },
+    { start: 1290, end: 1410, name: '回家休息',   theme: '夜晚深灰',     id: 'dark',            img: 'dark' }
   ];
   var FROM = 510, TO = 1410;         /* 08:30 → 23:30 */
   var BASE_SECONDS = 40;             /* 1× 下 40 秒走完 */
