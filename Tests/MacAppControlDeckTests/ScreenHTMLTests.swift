@@ -96,6 +96,26 @@ final class ScreenHTMLTests: XCTestCase {
                       "换肤要同时写 html，body 继承色才会跟着变")
     }
 
+    func testWeatherHeroAssetFollowsTheme() {
+        // 主天气图标素材线稿固定黑色：深色主题反相成白色，浅色主题必须不反相，
+        // 否则白图标落在浅色背景上完全看不见。
+        XCTAssertTrue(ScreenHTML.content.contains("filter: var(--wx-asset-filter)"),
+                      "主天气图标不能写死 invert(1)")
+        XCTAssertTrue(ScreenHTML.content.contains("--wx-asset-filter: invert(1)"),
+                      "深色主题默认反相成白色")
+        let lightBlock = ":root[data-theme=\"light\"], #frame[data-theme=\"light\"] {"
+        guard let lightRange = ScreenHTML.content.range(of: lightBlock) else {
+            return XCTFail("缺少浅色主题块")
+        }
+        let tail = ScreenHTML.content[lightRange.lowerBound...]
+        guard let end = tail.range(of: "\n  }") else {
+            return XCTFail("浅色主题块没有结束")
+        }
+        let block = tail[..<end.upperBound]
+        XCTAssertTrue(block.contains("--wx-asset-filter: none"),
+                      "浅色主题必须关闭反相，图标才会是深色")
+    }
+
     func testCapsuleModeCardsUseThemeSurfaces() {
         // 胶囊模式下三张卡要跟胶囊同一套材质：有主题化的底色 / 描边令牌
         for token in ["--card-bg", "--card-line", "--card-shadow"] {

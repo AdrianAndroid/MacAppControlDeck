@@ -40,6 +40,8 @@
     --card-bg: transparent;
     --card-line: transparent;
     --card-shadow: none;
+    /* 主天气图标的 Meteocons 线稿是黑色：深色主题反相成白色，浅色主题保持黑色 */
+    --wx-asset-filter: invert(1);
   }
   /* ---- 浅色（胶囊模式白天）：只覆盖令牌，布局不动 ---- */
   :root[data-theme="light"], #frame[data-theme="light"] {
@@ -65,6 +67,7 @@
     --card-bg: rgba(255, 255, 255, .46);
     --card-line: rgba(28, 27, 25, .055);
     --card-shadow: 0 20px 44px -30px rgba(28, 27, 25, .55);
+    --wx-asset-filter: none;
   }
   :root[data-theme="dusk"], #frame[data-theme="dusk"] {
     --bg: #3a3739;
@@ -507,8 +510,9 @@
   }
   .wx-icon svg { width: 100%; height: 100%; display: block; }
 
-  /* 主天气图标：Meteocons Monochrome 动画 SVG；小图标仍用静态 weatherIcon()。 */
-  .wx-icon svg.wx-asset { filter: invert(1); }
+  /* 主天气图标：Meteocons Monochrome 动画 SVG；小图标仍用静态 weatherIcon()。
+     素材线稿固定为黑色，颜色交给主题变量：浅色主题不反相，避免白图标在浅底上看不见。 */
+  .wx-icon svg.wx-asset { filter: var(--wx-asset-filter); }
   .wx-icon svg.wx-asset-static { color: var(--ink); }
   .wx-temp {
     margin-left: auto;

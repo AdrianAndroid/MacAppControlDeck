@@ -537,6 +537,7 @@ Docs/archive/                    # 历史归档
 
 ## 归档
 
+- 2026-11-30 修复副屏天气主图标不随主题变色：反相滤镜改为主题令牌 `--wx-asset-filter`，浅色（白天）主题不再反相、图标为深色线稿，黄昏/深色主题仍是白色；页面版本 `2026-11-30.9` 自动整页重载：[OpenSpec 变更](openspec/changes/archive/2026-11-30-fix-screen-weather-hero-theme-color/proposal.md) · [能力规格](openspec/specs/remote-web-panel/spec.md)
 - 2026-11-30 桌宠快捷栏运行来源新增最前面的 ↻ 刷新按钮：点一下立即重读 `NSWorkspace.runningApplications`、解除排序冻结，不用等 3 秒轮询；同尺寸同悬停，点击箭头转一圈，悬停 0.7 秒显示「刷新运行列表」，条宽与点击命中把这一格计入：[OpenSpec 变更](openspec/changes/archive/2026-11-30-add-pet-dock-refresh-tile/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-11-30 桌宠底部快捷栏新增「当前运行的应用」来源：设置里与「手机 Deck 应用」二选一，运行来源只取有 Dock 图标的普通应用（含 Finder、排除菜单栏后台程序），排序/冷却/5 秒防抖复用现有共享服务，无记录时按「Deck 配置优先 + 启动时间」兜底，圆点在运行来源下自动隐藏：[OpenSpec 变更](openspec/changes/archive/2026-11-30-add-pet-dock-running-apps-source/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-11-30 **v0.4.3 发布**（副屏时间胶囊移植：像素街景 + 玻璃透镜 + 三态主题 + 七段作息 + 高度/圆角预设；副屏统一时间源 deckClock，表盘/月历/倒计时/桌宠/胶囊/天气共用一套时钟；竖屏排版与天气卡高度自适应修复）：[发布说明](Docs/releases/v0.4.3.md) · [副屏规格](openspec/specs/remote-web-panel/spec.md)
