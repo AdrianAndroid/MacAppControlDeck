@@ -374,4 +374,13 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("demoOffset = (demoOffset + dt * demoSpeed) % 1440"))
         XCTAssertTrue(ScreenHTML.content.contains("demoSpeed <= 0 && (!lastSave"), "演示模式不得污染时间基准")
     }
+
+    func testCapsuleLensScrubIsPreviewOnly() {
+        // 拖动镜片 = 临时看任意时刻：松手回到墙钟，不写 sessionStorage。
+        XCTAssertTrue(ScreenHTML.content.contains("var scrubbing = false"))
+        XCTAssertTrue(ScreenHTML.content.contains("if (scrubbing && scrubMinute != null) { relNow = scrubMinute; }"))
+        XCTAssertTrue(ScreenHTML.content.contains("if (!scrubbing && demoSpeed <= 0"), "拖动期间不得写时间基准")
+        XCTAssertTrue(ScreenHTML.content.contains("setPointerCapture"), "拖动需要捕获指针")
+        XCTAssertTrue(ScreenHTML.content.contains("scrubMinute = null"), "松手清空预览时间")
+    }
 }
