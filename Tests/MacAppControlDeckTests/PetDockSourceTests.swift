@@ -121,4 +121,11 @@ final class PetDockSourceTests: XCTestCase {
         XCTAssertEqual(result.map(\.bundleID), ["com.a"])
         XCTAssertEqual(result.first?.id, "running.com.a")
     }
+
+    // MARK: - 右键退出
+
+    func testTerminatorRejectsEmptyAndUnknownBundle() {
+        XCTAssertFalse(PetDockTerminator.quit(bundleID: "", force: false, apps: []))
+        XCTAssertFalse(PetDockTerminator.quit(bundleID: "com.example.none", force: true, apps: []))
+    }
 }

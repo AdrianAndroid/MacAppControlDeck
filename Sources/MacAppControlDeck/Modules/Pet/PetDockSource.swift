@@ -186,3 +186,18 @@ enum PetDockFeed {
         }
     }
 }
+
+/// 快捷栏右键菜单的执行器：按 bundleID 找到运行中的进程再退出。
+/// 抽出来是为了让「空 bundleID / 已退出进程」这类边界可测。
+@MainActor
+enum PetDockTerminator {
+    @discardableResult
+    static func quit(bundleID: String,
+                     force: Bool,
+                     apps: [NSRunningApplication] = NSWorkspace.shared.runningApplications) -> Bool {
+        guard !bundleID.isEmpty,
+              let app = apps.first(where: { !$0.isTerminated && $0.bundleIdentifier == bundleID })
+        else { return false }
+        return force ? app.forceTerminate() : app.terminate()
+    }
+}

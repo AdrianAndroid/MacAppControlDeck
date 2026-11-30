@@ -220,6 +220,19 @@ struct PetDockView: View {
                     cancelTooltip(if: button.id)
                 }
             }
+            .contextMenu {
+                Text(button.name)
+                Divider()
+                Button("退出应用") { quitApp(button, force: false) }
+                Button("强制退出") { quitApp(button, force: true) }
+            }
+    }
+
+    /// 右键菜单的退出动作：Deck 来源点的是桌面应用，运行来源点的是当前进程。
+    private func quitApp(_ button: ButtonConfig, force: Bool) {
+        cancelTooltip()
+        PetDockTerminator.quit(bundleID: button.bundleID, force: force)
+        refreshRunning(force: true)
     }
 
     /// 刷新格：与图标同尺寸同视觉，点击立即重读运行列表。
