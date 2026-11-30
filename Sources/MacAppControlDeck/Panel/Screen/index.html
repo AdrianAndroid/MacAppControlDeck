@@ -708,17 +708,33 @@
     margin-bottom: auto;
     flex: 0 0 auto;
   }
-  #frame[data-module="capsule"] .wx-days { gap: 0; }
+  /* 天气列在任何窗口高度都必须装得下：块可收缩、预报行按剩余高度均分、
+     字号跟随视口高度封顶；短窗口优先保证 5 天与底栏都不叠、不裁。 */
+  #frame[data-module="capsule"] .wx-col {
+    display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  }
+  #frame[data-module="capsule"] .wx { min-height: 0; }
+  #frame[data-module="capsule"] .wx-block { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #frame[data-module="capsule"] .wx-temp { font-size: min(calc(var(--u) * 7.4), 13vh); }
+  #frame[data-module="capsule"] .wx-icon {
+    width: min(calc(var(--u) * 9), 12vh); height: min(calc(var(--u) * 9), 12vh);
+  }
+  #frame[data-module="capsule"] .wx-days { gap: 0; flex: 0 1 auto; min-height: 0; overflow: hidden; }
   /* 天气列在胶囊模式下是整列高卡，预报行放大 + 细分隔线，把高度用起来而不是留一大片空 */
   #frame[data-module="capsule"] .wx-day {
-    font-size: calc(var(--u) * 2.9);
-    padding: calc(var(--u) * 1.25) 0;
+    font-size: min(calc(var(--u) * 2.9), 4.4vh);
+    padding: min(calc(var(--u) * 1.25), 1.5vh) 0;
     border-top: 1px solid var(--tint-1);
+    min-height: 0;
   }
   #frame[data-module="capsule"] .wx-day:first-child { border-top: 0; }
   #frame[data-module="capsule"] .wx-day .i {
-    width: calc(var(--u) * 4.2);
-    height: calc(var(--u) * 4.2);
+    width: min(calc(var(--u) * 4.2), 5.4vh);
+    height: min(calc(var(--u) * 4.2), 5.4vh);
+  }
+  /* 窗口很矮时先把小时条收起来，把高度让给 5 天预报与署名 */
+  @media (max-height: 440px) {
+    #frame[data-module="capsule"] .wx-hours { display: none !important; }
   }
   #frame[data-module="capsule"] .wx-main { justify-content: flex-start; }
   /* 胶囊与桌宠 / 倒计时互斥：同一块位置只放一套 */

@@ -150,6 +150,15 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("window.addEventListener('pageshow', forceWallRefresh);"))
     }
 
+    func testWeatherColumnCannotOverflowItsCard() {
+        // 窗口很矮时（浏览器缩放成手机比例 / 副屏窗口偏扁）天气列曾把 5 天预报压到署名上。
+        // 预报块必须可收缩，块内字号跟随视口高度封顶，矮屏再收起小时条。
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .wx-block { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; }"))
+        XCTAssertTrue(ScreenHTML.content.contains("font-size: min(calc(var(--u) * 2.9), 4.4vh)"))
+        XCTAssertTrue(ScreenHTML.content.contains("@media (max-height: 440px) {\n    #frame[data-module=\"capsule\"] .wx-hours { display: none !important; }"))
+        XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .wx-col {\n    display: flex; flex-direction: column; min-height: 0; overflow: hidden;"))
+    }
+
     func testPanelSupportsQRCodeAutoPairing() {
         XCTAssertTrue(PanelHTML.content.contains("autoCode"))
         XCTAssertTrue(PanelHTML.content.contains("pair"))
