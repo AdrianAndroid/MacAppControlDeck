@@ -154,11 +154,36 @@ struct PetSettingsView: View {
         }
     }
 
+    private var sourceSummary: String {
+        switch dockSettings.source {
+        case .deckApps:
+            return "只取手机 Deck 里的「应用」按钮；快捷操作与命令按钮不显示。当前 \(deck.appButtons.count) 个。"
+        case .runningApps:
+            return "显示当前正在运行的普通应用（含 Finder），随启动与退出自动增减；不含菜单栏后台程序。"
+        }
+    }
+
+    private var sortSummary: String {
+        let shared = "同一排序同时作用于桌宠快捷栏与手机面板的应用区。"
+        guard dockSettings.source == .runningApps else { return shared }
+        return shared + "运行来源下「手动顺序」按 Deck 配置顺序 + 启动时间排列，不支持拖动。"
+    }
+
     private var dockCard: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 Toggle("显示底部快捷栏", isOn: $dockSettings.enabled)
-                Text("只取手机 Deck 里的「应用」按钮；快捷操作与命令按钮不显示。当前 \(deck.appButtons.count) 个。")
+                HStack {
+                    Text("图标来源")
+                    Picker("", selection: $dockSettings.source) {
+                        ForEach(PetDockSource.allCases) { source in
+                            Text(source.label).tag(source)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(width: 300)
+                }
+                Text(sourceSummary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
 
@@ -172,7 +197,7 @@ struct PetSettingsView: View {
                     .pickerStyle(.segmented)
                     .frame(width: 300)
                 }
-                Text("同一排序同时作用于桌宠快捷栏与手机面板的应用区。")
+                Text(sortSummary)
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 HStack {
@@ -201,6 +226,12 @@ struct PetSettingsView: View {
                         .foregroundStyle(.tertiary)
                 }
                 Toggle("显示运行中圆点", isOn: $dockSettings.showRunningDot)
+                    .disabled(dockSettings.source == .runningApps)
+                if dockSettings.source == .runningApps {
+                    Text("运行来源下所有图标都在运行，不显示圆点。")
+                        .font(.caption2)
+                        .foregroundStyle(.tertiary)
+                }
                 Toggle("标记最近点击的图标（只标记最后一次）", isOn: $dockSettings.markLastClicked)
                 Button("清空点击统计") {
                     AppDockOrdering.shared.resetStats()

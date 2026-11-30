@@ -25,6 +25,7 @@ final class PetDockSettings: ObservableObject {
 
     private enum Key {
         static let enabled = "pet.dock.enabled"
+        static let source = "pet.dock.source"
         static let sort = "pet.dock.sort"
         static let cooldown = "pet.dock.cooldownMinutes"
         static let halfLife = "pet.dock.halfLifeDays"
@@ -37,6 +38,7 @@ final class PetDockSettings: ObservableObject {
     private var loading = true
 
     @Published var enabled: Bool { didSet { save(Key.enabled, enabled) } }
+    @Published var source: PetDockSource { didSet { save(Key.source, source.rawValue) } }
     @Published var sortMode: PetDockSortMode { didSet { save(Key.sort, sortMode.rawValue) } }
     @Published var cooldownMinutes: Int { didSet { save(Key.cooldown, cooldownMinutes) } }
     @Published var halfLifeDays: Int { didSet { save(Key.halfLife, halfLifeDays) } }
@@ -47,6 +49,7 @@ final class PetDockSettings: ObservableObject {
         self.defaults = defaults
         self.notifiesCenter = notifiesCenter
         enabled = defaults.object(forKey: Key.enabled) as? Bool ?? true
+        source = PetDockSource(rawValue: defaults.string(forKey: Key.source) ?? "") ?? .deckApps
         sortMode = PetDockSortMode(rawValue: defaults.string(forKey: Key.sort) ?? "") ?? .frequency
         cooldownMinutes = defaults.object(forKey: Key.cooldown) as? Int ?? 30
         halfLifeDays = defaults.object(forKey: Key.halfLife) as? Int ?? 7
@@ -146,6 +149,9 @@ final class PetDockStats: ObservableObject {
 }
 
 /// 桌宠快捷栏：独立小窗口贴在桌宠下方，所有皮肤共用。
+///
+/// 列表来源可以是手机 Deck 的应用按钮，也可以是当前运行中的应用；
+/// 排序、点击、悬停与拖动全部复用同一条链路。
 @MainActor
 final class PetDockCenter {
     static let shared = PetDockCenter()
@@ -153,23 +159,36 @@ final class PetDockCenter {
     private var panel: NSPanel?
     private var hosting: NSHostingView<PetDockView>?
     private var visible = false
+    private var petVisible = false
     private var lastPetFrame: NSRect = .zero
     private var lastSize: PetSize = .medium
+    private var lastSignature = ""
+    private var lastCount = 0
+    private var refreshTimer: Timer?
     private var buttonsCancellable: AnyCancellable?
 
     private init() {
-        // 增删应用按钮会改变条宽，需要重排窗口（图标少时收缩并保持居中）。
+        // 增删应用按钮会改变条宽或让来源从空变为非空，需要重排窗口。
         buttonsCancellable = DeckState.shared.$buttons
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
-                guard let self, self.visible else { return }
-                if DeckState.shared.appButtons.isEmpty { self.hide() } else { self.relayout() }
+                guard let self, self.petVisible else { return }
+                self.refreshContent(force: false)
             }
+    }
+
+    private var contentApps: [ButtonConfig] {
+        PetDockFeed.apps(for: PetDockSettings.shared.source, configured: DeckState.shared.appButtons)
+    }
+
+    private func signature(_ apps: [ButtonConfig]) -> String {
+        PetDockSettings.shared.source.rawValue + "|" + apps.map(\.id).joined(separator: ",")
     }
 
     func settingsChanged() {
         hosting?.rootView = PetDockView(size: lastSize)
-        if visible { relayout() }
+        guard petVisible else { return }
+        refreshContent(force: true)
     }
 
     func statsChanged() {
@@ -179,36 +198,80 @@ final class PetDockCenter {
     func show(petFrame: NSRect, size: PetSize) {
         lastPetFrame = petFrame
         lastSize = size
-        guard PetDockSettings.shared.enabled else { hide(); return }
-        guard !DeckState.shared.appButtons.isEmpty else { hide(); return }
-        ensurePanel()
-        visible = true
+        petVisible = true
         AppDockOrdering.shared.resortNow()
-        relayout()
-        panel?.orderFrontRegardless()
+        refreshContent(force: true)
+        startRefreshTimer()
     }
 
     func hide() {
-        visible = false
-        PetDockTooltip.shared.hide()
-        panel?.orderOut(nil)
+        petVisible = false
+        stopRefreshTimer()
+        hideDock()
     }
 
     /// 悬停提示需要知道快捷栏当前在屏幕上的位置与可滚动偏移。
     var dockFrame: NSRect? { panel?.frame }
 
     func shutdown() {
-        visible = false
-        PetDockTooltip.shared.hide()
-        panel?.orderOut(nil)
+        petVisible = false
+        stopRefreshTimer()
+        hideDock()
         panel = nil
         hosting = nil
+        lastSignature = ""
     }
 
     func updatePetFrame(_ frame: NSRect, size: PetSize) {
         lastPetFrame = frame
         lastSize = size
-        if visible { relayout() }
+        if visible { relayout(count: lastCount) }
+    }
+
+    /// 视图检测到运行列表变化后调用。
+    func dockContentChanged() {
+        guard petVisible else { return }
+        refreshContent(force: false)
+    }
+
+    // MARK: - 内容与几何
+
+    /// 按当前来源同步内容与窗口；`force` 用于改设置时无条件重排。
+    private func refreshContent(force: Bool) {
+        let apps = contentApps
+        let signature = signature(apps)
+        guard force || signature != lastSignature else { return }
+        lastSignature = signature
+
+        guard PetDockSettings.shared.enabled, !apps.isEmpty else {
+            hideDock()
+            return
+        }
+        ensurePanel()
+        visible = true
+        relayout(count: apps.count)
+    }
+
+    private func hideDock() {
+        visible = false
+        PetDockTooltip.shared.hide()
+        panel?.orderOut(nil)
+    }
+
+    /// 运行来源需要跟随应用启停；桌宠隐藏时停表，避免空转。
+    private func startRefreshTimer() {
+        stopRefreshTimer()
+        refreshTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.petVisible else { return }
+                self.refreshContent(force: false)
+            }
+        }
+    }
+
+    private func stopRefreshTimer() {
+        refreshTimer?.invalidate()
+        refreshTimer = nil
     }
 
     private func ensurePanel() {
@@ -233,12 +296,13 @@ final class PetDockCenter {
         self.hosting = hosting
     }
 
-    private func relayout() {
+    private func relayout(count: Int) {
         guard let panel else { return }
         PetDockTooltip.shared.hide()
         let metrics = PetDockMetrics(size: lastSize, width: lastPetFrame.width)
         hosting?.rootView = PetDockView(size: lastSize)
-        let dockWidth = metrics.dockWidth(count: DeckState.shared.appButtons.count)
+        lastCount = count
+        let dockWidth = metrics.dockWidth(count: count)
         let origin = NSPoint(x: lastPetFrame.minX + (lastPetFrame.width - dockWidth) / 2,
                               y: lastPetFrame.minY - metrics.height)
         panel.setFrame(NSRect(origin: origin,

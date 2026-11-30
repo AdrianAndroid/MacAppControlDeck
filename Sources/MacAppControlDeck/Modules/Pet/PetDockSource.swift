@@ -1,0 +1,118 @@
+import AppKit
+import Foundation
+
+/// 桌宠快捷栏的图标来源。
+enum PetDockSource: String, CaseIterable, Identifiable {
+    case deckApps
+    case runningApps
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .deckApps: return "手机 Deck 应用"
+        case .runningApps: return "当前运行的应用"
+        }
+    }
+
+}
+
+/// 运行中应用的纯数据快照，过滤与排序都在此之上进行，便于单元测试。
+struct PetDockRunningApp: Equatable {
+    var bundleID: String
+    var name: String
+    var path: String
+    var launchDate: Date?
+    var pid: Int32
+    var isRegular: Bool
+    var isTerminated: Bool
+
+    init(application: NSRunningApplication) {
+        bundleID = application.bundleIdentifier ?? ""
+        name = application.localizedName ?? application.bundleIdentifier ?? ""
+        path = application.bundleURL?.path ?? ""
+        launchDate = application.launchDate
+        pid = application.processIdentifier
+        isRegular = application.activationPolicy == .regular
+        isTerminated = application.isTerminated
+    }
+
+    init(bundleID: String,
+         name: String,
+         path: String = "",
+         launchDate: Date?,
+         pid: Int32,
+         isRegular: Bool = true,
+         isTerminated: Bool = false) {
+        self.bundleID = bundleID
+        self.name = name
+        self.path = path
+        self.launchDate = launchDate
+        self.pid = pid
+        self.isRegular = isRegular
+        self.isTerminated = isTerminated
+    }
+}
+
+/// 快捷栏列表来源：Deck 配置的应用，或当前运行中的应用。
+///
+/// 运行中的应用被合成为临时 `ButtonConfig`（不落盘、不进手机面板），
+/// 因此排序、点击、悬停与拖动全部复用现有链路。
+@MainActor
+enum PetDockFeed {
+    /// 本程序自身不进入运行列表。
+    static var ownBundleID: String {
+        Bundle.main.bundleIdentifier ?? "com.zhaojian.MacAppControlDeck"
+    }
+
+    static func apps(for source: PetDockSource, configured: [ButtonConfig]) -> [ButtonConfig] {
+        switch source {
+        case .deckApps:
+            return configured
+        case .runningApps:
+            return assemble(running: snapshot(), configured: configured)
+        }
+    }
+
+    static func snapshot(from applications: [NSRunningApplication] = NSWorkspace.shared.runningApplications) -> [PetDockRunningApp] {
+        applications.map(PetDockRunningApp.init(application:))
+    }
+
+    /// 过滤、去重并合成按钮项：
+    /// Deck 已配置且正在运行的应用按配置顺序在前，其余按启动时间正序追加。
+    static func assemble(running: [PetDockRunningApp],
+                         configured: [ButtonConfig],
+                         excluding: Set<String>? = nil) -> [ButtonConfig] {
+        let excluded = excluding ?? [ownBundleID]
+        var seen = Set<String>()
+        let candidates = running
+            .filter { $0.isRegular && !$0.isTerminated }
+            .filter { !$0.bundleID.isEmpty && !excluded.contains($0.bundleID) }
+            .sorted { lhs, rhs in
+                let l = lhs.launchDate ?? .distantFuture
+                let r = rhs.launchDate ?? .distantFuture
+                if l == r { return lhs.pid < rhs.pid }
+                return l < r
+            }
+            .filter { seen.insert($0.bundleID).inserted }
+
+        let byBundleID = Dictionary(uniqueKeysWithValues: candidates.map { ($0.bundleID, $0) })
+        var ordered: [PetDockRunningApp] = []
+        var used = Set<String>()
+        for button in configured {
+            guard let item = byBundleID[button.bundleID], !used.contains(item.bundleID) else { continue }
+            ordered.append(item)
+            used.insert(item.bundleID)
+        }
+        ordered.append(contentsOf: candidates.filter { !used.contains($0.bundleID) })
+
+        return ordered.enumerated().map { index, item in
+            ButtonConfig(id: "running.\(item.bundleID)",
+                         kind: .app,
+                         name: item.name.isEmpty ? item.bundleID : item.name,
+                         bundleID: item.bundleID,
+                         appPath: item.path,
+                         sortOrder: index)
+        }
+    }
+}

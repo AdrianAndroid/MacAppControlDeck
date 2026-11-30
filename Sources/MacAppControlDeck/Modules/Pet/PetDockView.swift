@@ -3,6 +3,7 @@ import SwiftUI
 
 /// 桌宠底部快捷栏：单行、宽度等于桌宠窗口，超出部分靠长按拖动横向滚动。
 /// 没有箭头、没有页点、没有翻页；图标顺序只由排序规则决定，拖动只移动视口。
+/// 列表来源由 `PetDockSettings.source` 决定：Deck 配置的应用，或当前运行中的应用。
 struct PetDockView: View {
     let size: PetSize
 
@@ -10,6 +11,8 @@ struct PetDockView: View {
     @ObservedObject private var stats = PetDockStats.shared
     @ObservedObject private var deck = DeckState.shared
     @ObservedObject private var ordering = AppDockOrdering.shared
+
+    @State private var runningApps: [ButtonConfig]
 
     @State private var offset: CGFloat = 0
     @State private var dragStart: CGFloat = 0
@@ -19,10 +22,21 @@ struct PetDockView: View {
     @State private var tooltipWork: DispatchWorkItem?
     @State private var tooltipID: String?
 
+    init(size: PetSize) {
+        self.size = size
+        _runningApps = State(initialValue: PetDockFeed.apps(for: PetDockSettings.shared.source,
+                                                           configured: DeckState.shared.appButtons))
+    }
+
     private var metrics: PetDockMetrics { PetDockMetrics(size: size, width: 0) }
 
+    /// 当前来源的原始列表；排序仍交给共享服务。
+    private var sourceApps: [ButtonConfig] {
+        settings.source == .runningApps ? runningApps : deck.appButtons
+    }
+
     private var apps: [ButtonConfig] {
-        ordering.orderedApps(from: deck.appButtons)
+        ordering.orderedApps(from: sourceApps)
     }
 
     var body: some View {
@@ -93,6 +107,9 @@ struct PetDockView: View {
                 refreshRunning()
                 stats.clearLastClickedIfNotRunning()
             }
+            .onReceive(deck.$buttons) { _ in
+                refreshRunning()
+            }
             .onDisappear { cancelTooltip() }
         }
         .frame(height: metrics.height)
@@ -102,7 +119,9 @@ struct PetDockView: View {
 
     private func tileView(_ button: ButtonConfig, index: Int, tile: CGFloat, spacing: CGFloat, padding: CGFloat, maxScroll: CGFloat) -> some View {
         let isLast = settings.markLastClicked && stats.lastClickedID == button.bundleID
-        let running = runningBundleIDs.contains(button.bundleID)
+        let running = settings.source == .deckApps
+            && settings.showRunningDot
+            && runningBundleIDs.contains(button.bundleID)
         let radius = tile * 0.24
         let hovered = hoveredID == button.id
         let content = ZStack(alignment: .bottomTrailing) {
@@ -111,7 +130,7 @@ struct PetDockView: View {
                     .interpolation(.high)
                     .frame(width: tile, height: tile)
                     .shadow(color: .black.opacity(0.28), radius: 2, y: 1)
-                if running && settings.showRunningDot {
+                if running {
                     Circle()
                         .fill(Color.green)
                         .overlay(Circle().stroke(Color.black.opacity(0.55), lineWidth: 0.8))
@@ -182,11 +201,16 @@ struct PetDockView: View {
     private func activate(_ button: ButtonConfig) {
         cancelTooltip()
         DeckState.shared.perform(button)
-        ordering.recordClick(bundleID: button.bundleID)
+        ordering.recordClick(bundleID: button.bundleID, currentOrder: apps)
         refreshRunning()
     }
 
     private func refreshRunning() {
         runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier })
+        guard settings.source == .runningApps else { return }
+        let latest = PetDockFeed.apps(for: .runningApps, configured: deck.appButtons)
+        guard latest.map(\.id) != runningApps.map(\.id) else { return }
+        runningApps = latest
+        PetDockCenter.shared.dockContentChanged()
     }
 }

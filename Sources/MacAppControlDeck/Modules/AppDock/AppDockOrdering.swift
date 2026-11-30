@@ -65,15 +65,16 @@ final class AppDockOrdering: ObservableObject {
     }
 
     /// 记录一次应用点击；首次点击时冻结当前顺序，5 秒无新点击后解冻。
-    func recordClick(bundleID: String) {
+    /// `currentOrder` 用于传入非 Deck 来源（例如当前运行列表）的真实屏幕顺序。
+    func recordClick(bundleID: String, currentOrder: [ButtonConfig]? = nil) {
         guard !bundleID.isEmpty else { return }
         if frozenIDs == nil {
-            frozenIDs = Self.sorted(appsProvider(),
-                                    mode: settings.sortMode,
-                                    stats: stats,
-                                    settings: settings,
-                                    now: now())
-                .map(\.id)
+            let order = currentOrder ?? Self.sorted(appsProvider(),
+                                                   mode: settings.sortMode,
+                                                   stats: stats,
+                                                   settings: settings,
+                                                   now: now())
+            frozenIDs = order.map(\.id)
         }
         stats.record(bundleID: bundleID)
         scheduleUnfreeze()

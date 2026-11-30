@@ -110,6 +110,16 @@ final class AppDockOrderingTests: XCTestCase {
         XCTAssertEqual(ids(ordering.orderedApps(from: remaining)), ["a", "c"])
     }
 
+    func testClickFreezesProvidedRunningOrder() {
+        settings.sortMode = .frequency
+        let ordering = makeOrdering()
+        let running = [apps[2], apps[0], apps[1]]
+        ordering.recordClick(bundleID: "com.a", currentOrder: running)
+
+        XCTAssertTrue(ordering.isHoldingOrder)
+        XCTAssertEqual(ids(ordering.orderedApps(from: running)), ["c", "a", "b"])
+    }
+
     func testChangingModeClearsHoldImmediately() {
         settings.sortMode = .frequency
         let ordering = makeOrdering()
