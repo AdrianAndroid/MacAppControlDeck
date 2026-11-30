@@ -2,204 +2,200 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<title>副屏主题快闪 · 9 套自动轮播</title>
+<title>副屏一天主题回放 · 08:30 起床 → 23:30 回家</title>
 <style>
   :root {
-    --bg: #101112;
+    --bg: #0f100f;
     --ink: #f3f1ec;
-    --muted: rgba(243, 241, 236, .56);
-    --line: rgba(255, 255, 255, .08);
+    --muted: rgba(243, 241, 236, .55);
+    --line: rgba(255, 255, 255, .09);
     --chip: rgba(255, 255, 255, .06);
-    --chip-on: rgba(255, 255, 255, .16);
+    --chip-on: rgba(255, 255, 255, .17);
+    --accent: #ff3b30;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--ink);
-    font: 13px/1.5 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
-    overflow: hidden;
-  }
-  .stage {
-    position: relative;
-    height: calc(100% - 96px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 14px 18px 0;
-  }
-  .frame {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    border-radius: 18px;
-    overflow: hidden;
-    background: #000;
-    box-shadow: 0 30px 80px -50px rgba(0, 0, 0, .9);
-  }
-  .frame img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    opacity: 0;
-    transition: opacity .7s ease;
-  }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 13px/1.5 -apple-system, "PingFang SC", sans-serif; overflow: hidden; }
+  .stage { position: relative; height: calc(100% - 118px); display: flex; align-items: center; justify-content: center; padding: 12px 16px 0; }
+  .frame { position: relative; width: 100%; height: 100%; border-radius: 18px; overflow: hidden; background: #000; box-shadow: 0 30px 80px -50px rgba(0,0,0,.9); }
+  .frame img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity .55s ease; }
   .frame img.on { opacity: 1; }
-  .tag {
-    position: absolute;
-    left: 14px;
-    top: 12px;
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    padding: 6px 10px;
-    border-radius: 999px;
-    background: rgba(0, 0, 0, .42);
-    backdrop-filter: blur(12px);
-    font-size: 12px;
-    letter-spacing: .02em;
+  .hud {
+    position: absolute; left: 14px; top: 12px; display: flex; gap: 10px; align-items: center;
+    padding: 7px 12px; border-radius: 999px; background: rgba(0, 0, 0, .45); backdrop-filter: blur(14px);
+    font-size: 12px; letter-spacing: .02em; white-space: nowrap;
   }
-  .tag b { font-weight: 650; }
-  .tag i { font-family: ui-monospace, Menlo, monospace; color: var(--muted); font-style: normal; }
-  .bar { height: 96px; padding: 10px 26px 14px; display: flex; flex-direction: column; gap: 12px; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip {
-    padding: 5px 11px;
-    border-radius: 999px;
-    background: var(--chip);
-    border: 1px solid transparent;
-    color: var(--muted);
-    cursor: pointer;
-    font-size: 12px;
-    transition: background .2s, color .2s, border-color .2s;
-  }
-  .chip.on { background: var(--chip-on); color: var(--ink); border-color: var(--line); }
-  .track {
-    position: relative;
-    height: 4px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, .10);
-    overflow: hidden;
-  }
-  .track i {
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 0;
-    background: #ff3b30;
-    border-radius: 999px;
-    transition: width .12s linear;
-  }
-  .legend { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
-  .legend span.on { color: var(--ink); }
-  .hint { position: absolute; right: 18px; bottom: 8px; color: var(--muted); font-size: 11px; }
+  .hud .clock { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  .hud b { font-weight: 600; }
+  .hud i { color: var(--muted); font-style: normal; font-family: ui-monospace, Menlo, monospace; }
+  .hint { position: absolute; right: 16px; top: 14px; color: var(--muted); font-size: 11px; }
+  .bar { height: 118px; padding: 8px 24px 12px; display: flex; flex-direction: column; gap: 10px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .speed { padding: 4px 10px; border-radius: 999px; border: 1px solid transparent; background: var(--chip); color: var(--muted); cursor: pointer; font-size: 12px; }
+  .speed.on { background: var(--chip-on); color: var(--ink); border-color: var(--line); }
+  .row .spacer { flex: 1; }
+  .row .status { color: var(--muted); font-size: 12px; }
+  .row .status b { color: var(--ink); }
+  .timeline { position: relative; height: 26px; cursor: pointer; }
+  .timeline .track { position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 999px; background: rgba(255,255,255,.10); overflow: hidden; }
+  .timeline .fill { position: absolute; left: 0; top: 11px; height: 4px; width: 0; border-radius: 999px; background: var(--accent); }
+  .timeline .knob { position: absolute; top: 6px; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.5); }
+  .ticks { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+  .ticks span.on { color: var(--ink); }
 </style>
 </head>
 <body>
 <div class="stage">
   <div class="frame" id="frame">
-    <div class="tag" id="tag"><b>晨光暖米</b><i>morning</i><span id="tagDesc">08:30 起床 · 公寓晨光</span></div>
-    <div class="hint">← → 切换 · 空格暂停</div>
+    <div class="hud">
+      <span class="clock" id="clock">08:30</span>
+      <span><b id="stageName">起床</b></span>
+      <span><b id="themeName">晨光暖米</b> <i id="themeId">morning</i></span>
+    </div>
+    <div class="hint">空格暂停 · ← → 跳阶段</div>
   </div>
 </div>
 <div class="bar">
-  <div class="chips" id="chips"></div>
-  <div class="track"><i id="progress"></i></div>
-  <div class="legend">
-    <span>08:30 晨光</span>
-    <span>09:30 地铁</span>
+  <div class="row">
+    <span class="speed on" data-speed="1">1×</span>
+    <span class="speed" data-speed="2">2×</span>
+    <span class="speed" data-speed="4">4×</span>
+    <span class="status" id="status">08:30–23:30 压缩回放 · 约 40 秒走完一天</span>
+    <span class="spacer"></span>
+    <span class="status">点击时间轴任意位置跳转</span>
+  </div>
+  <div class="timeline" id="timeline">
+    <div class="track"></div>
+    <div class="fill" id="fill"></div>
+    <div class="knob" id="knob"></div>
+  </div>
+  <div class="ticks" id="ticks">
+    <span>08:30 起床</span>
+    <span>09:30 通勤</span>
     <span>10:00 上午</span>
+    <span>12:00 午休</span>
     <span>14:00 午后</span>
-    <span>雨天</span>
-    <span>雪天</span>
-    <span>雾天</span>
-    <span>21:00 黄昏</span>
-    <span>夜晚</span>
+    <span>21:00 通勤</span>
+    <span>21:30 到家</span>
   </div>
 </div>
 <script>
-  var THEMES = [
-    { name: '晨光暖米', id: 'morning', desc: '08:30 起床 · 公寓晨光', img: '../verification/screen-themes/morning.png' },
-    { name: '地铁冷青', id: 'metro', desc: '09:30 通勤 · 早高峰地铁', img: '../verification/screen-themes/metro.png' },
-    { name: '办公上午冷白', id: 'office-am', desc: '10:00–14:00 · 办公室', img: '../verification/screen-themes/office-am.png' },
-    { name: '办公午后暖灰', id: 'office-pm', desc: '14:00–21:00 · 办公室', img: '../verification/screen-themes/office-pm.png' },
-    { name: '雨天青灰', id: 'rain', desc: '白天 + 雨/雷（天气联动）', img: '../verification/screen-themes/rain.png' },
-    { name: '雪天冷白', id: 'snow', desc: '白天 + 雪（天气联动）', img: '../verification/screen-themes/snow.png' },
-    { name: '雾天灰白', id: 'mist', desc: '白天 + 雾/霾（天气联动）', img: '../verification/screen-themes/mist.png' },
-    { name: '黄昏暖灰', id: 'dusk', desc: '21:00 通勤 · 晚高峰地铁', img: '../verification/screen-themes/dusk.png' },
-    { name: '夜晚深灰', id: 'dark', desc: '跨夜 · 梦境', img: '../verification/screen-themes/dark.png' }
+  /* 一天的真实阶段（与 capsule 默认作息一致），主题按「场景 + 时段」推导。 */
+  var STAGES = [
+    { start: 510,  end: 570,  name: '起床',     theme: '晨光暖米',   id: 'morning',   img: 'morning' },
+    { start: 570,  end: 600,  name: '早高峰通勤', theme: '地铁冷青',   id: 'metro',     img: 'metro' },
+    { start: 600,  end: 720,  name: '上午工作',   theme: '办公上午冷白', id: 'office-am', img: 'office-am' },
+    { start: 720,  end: 840,  name: '中午休息',   theme: '办公上午冷白', id: 'office-am', img: 'office-am' },
+    { start: 840,  end: 1260, name: '下午工作',   theme: '办公午后暖灰', id: 'office-pm', img: 'office-pm' },
+    { start: 1260, end: 1290, name: '晚高峰通勤', theme: '黄昏暖灰',   id: 'dusk',      img: 'dusk' },
+    { start: 1290, end: 1410, name: '回家休息',   theme: '夜晚深灰',   id: 'dark',      img: 'dark' }
   ];
-  var DURATION = 1100;          /* 快速滚动：每套停留 1.1 秒 */
+  var FROM = 510, TO = 1410;         /* 08:30 → 23:30 */
+  var BASE_SECONDS = 40;             /* 1× 下 40 秒走完 */
+  var IMG_BASE = '../verification/screen-themes/';
+
   var frame = document.getElementById('frame');
-  var tagName = document.getElementById('tag').querySelector('b');
-  var tagId = document.getElementById('tag').querySelector('i');
-  var tagDesc = document.getElementById('tagDesc');
-  var chips = document.getElementById('chips');
-  var progress = document.getElementById('progress');
-  var legendItems = document.querySelectorAll('.legend span');
+  var clockEl = document.getElementById('clock');
+  var stageNameEl = document.getElementById('stageName');
+  var themeNameEl = document.getElementById('themeName');
+  var themeIdEl = document.getElementById('themeId');
+  var statusEl = document.getElementById('status');
+  var timeline = document.getElementById('timeline');
+  var fill = document.getElementById('fill');
+  var knob = document.getElementById('knob');
+  var tickEls = document.querySelectorAll('.ticks span');
+  var speedEls = document.querySelectorAll('.speed');
 
-  var layers = THEMES.map(function (theme) {
+  var uniqueImages = STAGES.map(function (s) { return s.img; }).filter(function (v, i, a) { return a.indexOf(v) === i; });
+  var layers = {};
+  uniqueImages.forEach(function (name) {
     var img = document.createElement('img');
-    img.src = theme.img;
-    img.alt = theme.name;
+    img.src = IMG_BASE + name + '.png';
+    img.alt = name;
     frame.appendChild(img);
-    return img;
-  });
-  var chipEls = THEMES.map(function (theme, index) {
-    var chip = document.createElement('button');
-    chip.className = 'chip';
-    chip.textContent = theme.name;
-    chip.addEventListener('click', function () { show(index, true); });
-    chips.appendChild(chip);
-    return chip;
+    layers[name] = img;
   });
 
-  var current = 0;
+  var minute = FROM;
   var playing = true;
-  var timer = null;
-  var startAt = 0;
+  var speed = 1;
+  var activeImg = null;
+  var lastTick = performance.now();
 
-  function show(index, manual) {
-    current = (index + THEMES.length) % THEMES.length;
-    var theme = THEMES[current];
-    layers.forEach(function (layer, i) { layer.classList.toggle('on', i === current); });
-    chipEls.forEach(function (chip, i) { chip.classList.toggle('on', i === current); });
-    legendItems.forEach(function (item, i) { item.classList.toggle('on', i === current); });
-    tagName.textContent = theme.name;
-    tagId.textContent = theme.id;
-    tagDesc.textContent = theme.desc;
-    startAt = performance.now();
-    progress.style.width = '0%';
-    if (manual) { restart(); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function clockText(m) {
+    var t = ((Math.floor(m) % 1440) + 1440) % 1440;
+    return pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+  }
+  function stageAt(m) {
+    for (var i = STAGES.length - 1; i >= 0; i--) {
+      if (m >= STAGES[i].start) { return STAGES[i]; }
+    }
+    return STAGES[0];
   }
 
-  function restart() {
-    clearInterval(timer);
-    if (!playing) { return; }
-    timer = setInterval(function () { show(current + 1); }, DURATION);
+  function render() {
+    var stage = stageAt(minute);
+    clockEl.textContent = clockText(minute);
+    stageNameEl.textContent = stage.name;
+    themeNameEl.textContent = stage.theme;
+    themeIdEl.textContent = stage.id;
+    if (activeImg !== stage.img) {
+      Object.keys(layers).forEach(function (name) { layers[name].classList.toggle('on', name === stage.img); });
+      activeImg = stage.img;
+    }
+    var ratio = (minute - FROM) / (TO - FROM);
+    fill.style.width = (ratio * 100).toFixed(2) + '%';
+    knob.style.left = (ratio * 100).toFixed(2) + '%';
+    tickEls.forEach(function (el, i) {
+      el.classList.toggle('on', STAGES[Math.min(i, STAGES.length - 1)] === stage);
+    });
+    statusEl.textContent = clockText(minute) + ' · ' + stage.name + ' · ' + stage.theme;
   }
 
-  function tick() {
-    if (!playing) { return; }
-    var ratio = Math.min(1, (performance.now() - startAt) / DURATION);
-    progress.style.width = (ratio * 100).toFixed(1) + '%';
-    requestAnimationFrame(tick);
+  function loop(now) {
+    var dt = Math.min(0.1, (now - lastTick) / 1000);
+    lastTick = now;
+    if (playing) {
+      var span = TO - FROM;
+      minute += (span / BASE_SECONDS) * speed * dt;
+      if (minute > TO) { minute = FROM; }   /* 走完一天自动从头开始 */
+    }
+    render();
+    requestAnimationFrame(loop);
   }
+
+  function seek(minuteValue) {
+    minute = Math.max(FROM, Math.min(TO, minuteValue));
+    render();
+  }
+
+  timeline.addEventListener('click', function (event) {
+    var rect = timeline.getBoundingClientRect();
+    var ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    seek(FROM + ratio * (TO - FROM));
+  });
+
+  speedEls.forEach(function (el) {
+    el.addEventListener('click', function () {
+      speed = Number(el.dataset.speed) || 1;
+      speedEls.forEach(function (other) { other.classList.toggle('on', other === el); });
+    });
+  });
 
   document.addEventListener('keydown', function (event) {
-    if (event.key === 'ArrowRight') { show(current + 1, true); }
-    else if (event.key === 'ArrowLeft') { show(current - 1, true); }
-    else if (event.code === 'Space') {
-      playing = !playing;
-      if (playing) { restart(); } else { clearInterval(timer); }
+    if (event.code === 'Space') { playing = !playing; }
+    else if (event.key === 'ArrowRight') {
+      var index = STAGES.indexOf(stageAt(minute));
+      seek(STAGES[Math.min(index + 1, STAGES.length - 1)].start);
+    } else if (event.key === 'ArrowLeft') {
+      var back = STAGES.indexOf(stageAt(minute));
+      seek(STAGES[Math.max(back - 1, 0)].start);
     }
   });
 
-  show(0);
-  restart();
-  tick();
+  render();
+  requestAnimationFrame(loop);
 </script>
 </body>
 </html>
