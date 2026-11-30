@@ -1024,6 +1024,48 @@
   // 供胶囊模块复用同一套「Mac 墙钟」口径
   window.deckMacWall = macWall;
 
+  /* ---- 统一时间源 ----
+     全屏所有「现在」都从这里取：表盘、月历、倒计时、宠物、胶囊、天气时间、刷新/事件时间戳。
+     底层只有一份实现（服务端 epoch + 本机流逝的 Mac 墙钟），因此设备时钟/时区与 Mac
+     不一致时也不会各显示各的；每秒只发一次心跳，rAF 停摆也照走（由定时器驱动）。 */
+  var deckClock = (function () {
+    var listeners = [];
+    var lastSecond = -1;
+    function now() { return macWall(); }
+    function ms() { return macWall().getTime(); }
+    function epoch() { return ms() / 1000; }
+    /* 任意绝对时间 → 同一套「Mac 墙钟」字段（用 UTC getter 读即为 Mac 本地时间） */
+    function wallOf(value) {
+      var t = (value instanceof Date) ? value.getTime() : value;
+      return new Date(t + macOffsetMinutes * 60000);
+    }
+    function wallMinutes() {
+      var d = now();
+      return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
+    }
+    function wallSeconds() {
+      var d = now();
+      return d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
+    }
+    function dayKey() {
+      var d = now();
+      return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
+    }
+    function onSecond(fn) { listeners.push(fn); }
+    function tick() {
+      var sec = wallSeconds();
+      if (sec === lastSecond) { return; }
+      lastSecond = sec;
+      var wall = now();
+      for (var i = 0; i < listeners.length; i++) { try { listeners[i](wall); } catch (e) {} }
+    }
+    setInterval(tick, 250);   /* 定时器兜底：窗口被遮挡 / rAF 停摆时心跳照走 */
+    return { now: now, ms: ms, epoch: epoch, wallOf: wallOf,
+             wallMinutes: wallMinutes, wallSeconds: wallSeconds, dayKey: dayKey,
+             onSecond: onSecond, tick: tick };
+  })();
+  window.deckClock = deckClock;
+
   function loadMacTime() {
     fetch('/api/time', { cache: 'no-store' }).then(function (response) {
       if (!response.ok) { throw new Error('HTTP ' + response.status); }
@@ -1031,7 +1073,7 @@
     }).then(function (data) {
       if (!data || typeof data.epoch !== 'number') { return; }
       if (data.screenVersion && screenVersion && data.screenVersion !== screenVersion) {
-        location.replace('/screen/?v=' + encodeURIComponent(data.screenVersion) + '&t=' + Date.now());
+        location.replace('/screen/?v=' + encodeURIComponent(data.screenVersion) + '&t=' + deckClock.ms());
         return;
       }
       var previous = macWall();
@@ -1065,7 +1107,7 @@
     if (size !== 's' && size !== 'l') { size = 'm'; }
     if (frame.dataset.size === size) { return; }
     frame.dataset.size = size;
-    drawDial(macWall());
+    drawDial(deckClock.now());
     petMeasure();
   }
 
@@ -1122,7 +1164,7 @@
     try {
       var id = localStorage.getItem(SCREEN_CLIENT_KEY);
       if (!id) {
-        id = 'screen-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+        id = 'screen-' + deckClock.ms().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
         localStorage.setItem(SCREEN_CLIENT_KEY, id);
       }
       return id;
@@ -1389,7 +1431,7 @@
       petNext.textContent = '';
       return;
     }
-    var seconds = Math.max(0, Math.ceil((petState.nextAt - Date.now()) / 1000));
+    var seconds = Math.max(0, Math.ceil((petState.nextAt - deckClock.ms()) / 1000));
     var mm = String(Math.floor(seconds / 60)).padStart(2, '0');
     var ss = String(seconds % 60).padStart(2, '0');
     petNext.textContent = mm + ':' + ss;
@@ -1398,7 +1440,7 @@
   function petScheduleRandom() {
     if (petRandomTimer) { clearTimeout(petRandomTimer); petRandomTimer = null; }
     if (petState.mode !== 'random' || document.visibilityState !== 'visible') { return; }
-    var delay = Math.max(1000, petState.nextAt - Date.now());
+    var delay = Math.max(1000, petState.nextAt - deckClock.ms());
     petRandomTimer = setTimeout(function () { petAdvanceRandom(false); }, delay);
   }
 
@@ -1410,7 +1452,7 @@
       next = petState.queue.shift();
     }
     petApply(next);
-    petState.nextAt = Date.now() + petState.interval * 1000;
+    petState.nextAt = deckClock.ms() + petState.interval * 1000;
     if (manual) { petState.queue = []; }
     petRenderCaption();
     petScheduleRandom();
@@ -1498,7 +1540,7 @@
     if (document.visibilityState === 'visible') {
       requestWakeLock();
       renderCalendar();
-      drawDial(macWall());
+      drawDial(deckClock.now());
     }
   });
   requestWakeLock();
@@ -1517,24 +1559,25 @@
   }
 
   // ---- 月历 ----
-  var initialWall = macWall();
+  var initialWall = deckClock.now();
   var today = initialWall;
   var viewYear = initialWall.getUTCFullYear();
   var viewMonth = initialWall.getUTCMonth();
-  var lastTouched = Date.now();
+  var lastTouched = deckClock.ms();
 
   function isToday(year, month, day) {
-    var wall = macWall();
+    var wall = deckClock.now();
     return wall.getUTCFullYear() === year &&
            wall.getUTCMonth() === month &&
            wall.getUTCDate() === day;
   }
 
   function renderCalendar() {
-    today = macWall();
-    var first = new Date(viewYear, viewMonth, 1);
-    var startDow = first.getDay();
-    var days = new Date(viewYear, viewMonth + 1, 0).getDate();
+    today = deckClock.now();
+    /* 月历格一律按 UTC 算：viewYear/viewMonth 本来就是从墙钟 UTC 字段取的，
+       混用本机时区的 Date 会在跨时区时把星期几算错一格。 */
+    var startDow = new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay();
+    var days = new Date(Date.UTC(viewYear, viewMonth + 1, 0)).getUTCDate();
     // 只生成需要的行数（4~6 行）：以前固定 42 格，多出来的第 6 行会把网格撑高、
     // 在 5 行的月份下面留出一条空白。
     var rows = Math.max(4, Math.ceil((startDow + days) / 7));
@@ -1559,15 +1602,15 @@
     var total = viewYear * 12 + viewMonth + delta;
     viewYear = Math.floor(total / 12);
     viewMonth = ((total % 12) + 12) % 12;
-    lastTouched = Date.now();
+    lastTouched = deckClock.ms();
     renderCalendar();
   }
 
   function goToday() {
-    var wall = macWall();
+    var wall = deckClock.now();
     viewYear = wall.getUTCFullYear();
     viewMonth = wall.getUTCMonth();
-    lastTouched = Date.now();
+    lastTouched = deckClock.ms();
     renderCalendar();
   }
 
@@ -1578,14 +1621,14 @@
   // 浏览他月超过 60 秒自动回到当月；跨日/跨月自动刷新。
   var lastDayKey = '';
   setInterval(function () {
-    var wall = macWall();
+    var wall = deckClock.now();
     var key = wall.getUTCFullYear() + '-' + wall.getUTCMonth() + '-' + wall.getUTCDate();
     var isCurrentMonth = viewYear === wall.getUTCFullYear() && viewMonth === wall.getUTCMonth();
     if (key !== lastDayKey) {
       lastDayKey = key;
       if (isCurrentMonth) { renderCalendar(); }
     }
-    if (!isCurrentMonth && Date.now() - lastTouched > 60000) { goToday(); }
+    if (!isCurrentMonth && deckClock.ms() - lastTouched > 60000) { goToday(); }
   }, 5000);
   renderCalendar();
 
@@ -1689,7 +1732,7 @@
       lastPetStep = timestamp;
       petStep(timestamp);
     }
-    var wall = macWall();
+    var wall = deckClock.now();
     var second = wall.getUTCSeconds();
     if (second !== lastClockSecond) {
       lastClockSecond = second;
@@ -1700,8 +1743,8 @@
 
   function startClock() {
     if (pendingFrame === null) {
-      drawDial(macWall());
-      lastClockSecond = macWall().getUTCSeconds();
+      drawDial(deckClock.now());
+      lastClockSecond = deckClock.now().getUTCSeconds();
       pendingFrame = requestAnimationFrame(screenTick);
     }
   }
@@ -1722,22 +1765,23 @@
   function forceWallRefresh() {
     loadMacTime();
     lastClockSecond = -1;
-    drawDial(macWall());
+    drawDial(deckClock.now());
     if (typeof requestAnimationFrame === 'function') {
       if (pendingFrame === null) { pendingFrame = requestAnimationFrame(screenTick); }
     }
   }
-  setInterval(function () {
+  /* 走统一心跳：每秒一次，rAF 停摆时也不会停 */
+  deckClock.onSecond(function () {
     lastClockSecond = -1;
-    drawDial(macWall());
-  }, 1000);
+    drawDial(deckClock.now());
+  });
   window.addEventListener('pageshow', forceWallRefresh);
   window.addEventListener('focus', forceWallRefresh);
   document.addEventListener('resume', forceWallRefresh);
   if (window.ResizeObserver) {
-    new ResizeObserver(function () { drawDial(macWall()); }).observe(canvas);
+    new ResizeObserver(function () { drawDial(deckClock.now()); }).observe(canvas);
   } else {
-    window.addEventListener('resize', function () { drawDial(macWall()); });
+    window.addEventListener('resize', function () { drawDial(deckClock.now()); });
   }
   startClock();
 
@@ -1856,12 +1900,9 @@
     return withSeconds ? cdPad(h) + ':' + cdPad(m) + ':' + cdPad(sec) : cdPad(h) + ':' + cdPad(m);
   }
 
-  function cdMacHour() { return macWall().getUTCHours(); }
+  function cdMacHour() { return deckClock.now().getUTCHours(); }
 
-  function cdDaySeconds() {
-    var wall = macWall();
-    return wall.getUTCHours() * 3600 + wall.getUTCMinutes() * 60 + wall.getUTCSeconds();
-  }
+  function cdDaySeconds() { return deckClock.wallSeconds(); }
 
   function cdRemainingPercent() {
     if (!cd) { return 0; }
@@ -1899,7 +1940,7 @@
     var list = cdScenes[cd.phase] || cdScenes.working;
     var index = 0;
     if (cd.phase === 'working') {
-      if (cdOverride.until > Date.now()) {
+      if (cdOverride.until > deckClock.ms()) {
         index = Math.min(list.length - 1, Math.max(0, cdOverride.index));
       } else {
         index = (Math.floor(cdDaySeconds() / CD.sceneEvery) + cdMacHour()) % list.length;
@@ -1925,7 +1966,7 @@
     var bucket = pct <= 10 ? 10 : pct <= 25 ? 25 : pct <= 50 ? 50 : 100;
     if (cdLastBucket !== null && bucket < cdLastBucket && CD.milestones.indexOf(bucket) >= 0) {
       var map = { 50: 5, 25: 3, 10: 2 };
-      cdOverride = { until: Date.now() + CD.milestoneHold, index: map[bucket] || 0 };
+      cdOverride = { until: deckClock.ms() + CD.milestoneHold, index: map[bucket] || 0 };
       cdSceneKey = '';
       cdApplyScene();
     }
@@ -1935,7 +1976,7 @@
   // 只读时间戳换算，不写回，供宠物判断「快下班了」。
   function petUpdateCountdownRemain() {
     if (cd && cd.phase === 'working' && cd.targetEpoch) {
-      petEnv.cdRemainMin = (cd.targetEpoch * 1000 - Date.now()) / 60000;
+      petEnv.cdRemainMin = (cd.targetEpoch - deckClock.epoch()) / 60;
     } else {
       petEnv.cdRemainMin = null;
     }
@@ -1946,9 +1987,10 @@
     if (!cd) { return; }
     var timeEl = document.getElementById('cdTime');
     if (!timeEl) { return; }
+    var nowEpoch = deckClock.epoch();
     var remaining = cd.countUp
-      ? Date.now() / 1000 - cd.targetEpoch
-      : cd.targetEpoch - Date.now() / 1000;
+      ? nowEpoch - cd.targetEpoch
+      : cd.targetEpoch - nowEpoch;
     if (remaining < 0) { loadCountdown(); return; }
     timeEl.textContent = cdDuration(remaining, cd.showSeconds);
     petUpdateCountdownRemain();
@@ -1974,7 +2016,7 @@
   function cdScheduleTick() {
     if (cdTickTimer) { clearTimeout(cdTickTimer); }
     if (!cd) { return; }
-    var delay = 1000 - (Date.now() % 1000);
+    var delay = 1000 - (deckClock.ms() % 1000);
     cdTickTimer = setTimeout(function () {
       cdRenderTime();
       cdRenderMeta();
@@ -2193,7 +2235,7 @@
     var parts = String(dateString).split('-');
     if (parts.length < 3) { return ''; }
     var dateUTC = Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
-    var wall = macWall();
+    var wall = deckClock.now();
     var todayUTC = Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth(), wall.getUTCDate());
     var diff = Math.round((dateUTC - todayUTC) / 86400000);
     if (diff === 0) { return '今天'; }
@@ -2206,7 +2248,7 @@
     if (!value) { return ''; }
     var date = new Date(value);
     if (isNaN(date.getTime())) { return ''; }
-    var wall = new Date(date.getTime() + macOffsetMinutes * 60000);
+    var wall = deckClock.wallOf(date);
     var hh = String(wall.getUTCHours()).padStart(2, '0');
     var mm = String(wall.getUTCMinutes()).padStart(2, '0');
     return hh + ':' + mm;
@@ -2216,7 +2258,7 @@
     if (!value) { return ''; }
     var date = new Date(value);
     if (isNaN(date.getTime())) { return ''; }
-    var wall = new Date(date.getTime() + macOffsetMinutes * 60000);
+    var wall = deckClock.wallOf(date);
     return wall.getUTCHours() + '时';
   }
 
@@ -2329,7 +2371,7 @@
   }
 
   function loadWeather() {
-    lastWeatherFetch = Date.now();
+    lastWeatherFetch = deckClock.ms();
     if (frame.dataset.weather === 'error') { wxStatus.textContent = '天气加载中…'; }
     fetch('/api/weather', { cache: 'no-store' }).then(function (response) {
       if (!response.ok) { throw new Error('HTTP ' + response.status); }
@@ -2372,7 +2414,7 @@
     if (refreshHint) { refreshHint.textContent = '刷新中…'; }
     keepUIVisible();
     location.replace('/screen/?v=' + encodeURIComponent(screenVersion || '0') +
-                     '&rev=' + screenEventRevision + '&t=' + Date.now());
+                     '&rev=' + screenEventRevision + '&t=' + deckClock.ms());
   }
   // 事件轮询只负责「发现变化」，发现后整页重载以应用全部设置（含桌宠配置）。
   function watchScreenEvents() {
@@ -2461,13 +2503,9 @@
   var baseT = null, baseAt = 0;
   var lastDockHeight = 0;
 
-  function macNow() {
-    return (typeof window.deckMacWall === 'function') ? window.deckMacWall() : new Date();
-  }
-  function wallMinutes() {
-    var d = macNow();
-    return d.getUTCHours() * 60 + d.getUTCMinutes() + d.getUTCSeconds() / 60;
-  }
+  /* 胶囊不再自带一套时间：直接用全屏统一时间源 */
+  function macNow() { return deckClock.now(); }
+  function wallMinutes() { return deckClock.wallMinutes(); }
   function dayStart() {
     var sch = (typeof WDS.getSchedule === 'function') ? WDS.getSchedule() : null;
     return (sch && typeof sch.dayStart === 'number') ? sch.dayStart : 510;
@@ -2487,7 +2525,7 @@
       var raw = sessionStorage.getItem(STORE_KEY);
       if (!raw) { return null; }
       var o = JSON.parse(raw);
-      if (typeof o.t === 'number' && typeof o.at === 'number' && Math.abs(Date.now() - o.at) < BASE_MAX_AGE) {
+      if (typeof o.t === 'number' && typeof o.at === 'number' && Math.abs(deckClock.ms() - o.at) < BASE_MAX_AGE) {
         return o;
       }
     } catch (e) {}
@@ -2495,7 +2533,7 @@
   }
   function setBase(t) {
     baseT = ((t % 1) + 1) % 1;
-    baseAt = Date.now();
+    baseAt = deckClock.ms();
     state.t = baseT;
     saveBase();
   }
@@ -2539,7 +2577,7 @@
        不跨帧累积、不挂旧基准，所以永远和时钟走一致，睡眠唤醒后也是"现在"。 */
     var relNow = (forcedRel != null) ? forcedRel : relFromWall(wallMinutes());
     state.t = WDS.tAt(relNow);
-    baseT = state.t; baseAt = Date.now();   /* 仅供整页重载瞬间的连续性，不再作为时间来源 */
+    baseT = state.t; baseAt = deckClock.ms();   /* 仅供整页重载瞬间的连续性，不再作为时间来源 */
     state.animClock = (state.animClock || 0) + dt;
     WDS.update(state);
     /* 徽章文案也用同一份墙钟，避免 t→分钟 的取整差异导致和表盘差一分钟 */
@@ -2551,7 +2589,7 @@
     }
     state.lensX = lensX;
     if (!lastThemeTick || ts - lastThemeTick > 200) { lastThemeTick = ts; applyTheme(); }
-    if (!lastSave || Date.now() - lastSave > 20000) { lastSave = Date.now(); saveBase(); }
+    if (!lastSave || deckClock.ms() - lastSave > 20000) { lastSave = deckClock.ms(); saveBase(); }
   }
 
   function tick(ts) {
@@ -2574,13 +2612,13 @@
   function stop() { running = false; }
   /* rAF 在窗口被遮挡 / 页面被判定隐藏时会整体停掉，胶囊就定格在最后一帧。
      这条 1s 兜底保证只要定时器还在跑，画面就继续推进到真实时间。 */
-  setInterval(function () {
+  deckClock.onSecond(function () {
     if (!running || reduceMotion) { return; }
     var now = performance.now();
-    if (now - lastTs < 800) { return; }
+    if (now - lastTs < 800) { return; }   /* rAF 还在跑就不重复画 */
     advance(now);
     drawOnce();
-  }, 1000);
+  });
 
   function applyConfig(cfg) {
     if (!cfg) { return; }

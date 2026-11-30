@@ -144,8 +144,9 @@ final class ScreenHTMLTests: XCTestCase {
     }
 
     func testClockRedrawDoesNotDependOnAnimationFrame() {
-        // rAF 在窗口被遮挡 / 页面判定隐藏时会整体停掉，表盘与胶囊都要有 1s 定时器兜底
-        XCTAssertTrue(ScreenHTML.content.contains("setInterval(function () {\n    lastClockSecond = -1;\n    drawDial(macWall());\n  }, 1000);"))
+        // rAF 在窗口被遮挡 / 页面判定隐藏时会整体停掉：统一心跳（定时器驱动）给表盘与胶囊兜底
+        XCTAssertTrue(ScreenHTML.content.contains("setInterval(tick, 250);"))
+        XCTAssertTrue(ScreenHTML.content.contains("deckClock.onSecond(function () {\n    lastClockSecond = -1;\n    drawDial(deckClock.now());\n  });"))
         XCTAssertTrue(ScreenHTML.content.contains("if (now - lastTs < 800) { return; }"))
         XCTAssertTrue(ScreenHTML.content.contains("window.addEventListener('pageshow', forceWallRefresh);"))
     }
@@ -157,6 +158,20 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("font-size: min(calc(var(--u) * 2.9), 4.4vh)"))
         XCTAssertTrue(ScreenHTML.content.contains("@media (max-height: 440px) {\n    #frame[data-module=\"capsule\"] .wx-hours { display: none !important; }"))
         XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .wx-col {\n    display: flex; flex-direction: column; min-height: 0; overflow: hidden;"))
+    }
+
+    func testAllScreenClocksShareOneTimeSource() {
+        // 全屏（表盘 / 月历 / 倒计时 / 宠物 / 胶囊 / 天气时间）必须共用同一个时间源，
+        // 底层只保留 macWall 一份实现，任何模块都不得自己 new Date() 或 Date.now() 取「现在」。
+        XCTAssertTrue(ScreenHTML.content.contains("var deckClock = (function () {"))
+        XCTAssertTrue(ScreenHTML.content.contains("window.deckClock = deckClock;"))
+        XCTAssertTrue(ScreenHTML.content.contains("function wallMinutes() { return deckClock.wallMinutes(); }"))
+        XCTAssertTrue(ScreenHTML.content.contains("var nowEpoch = deckClock.epoch();"))
+        XCTAssertTrue(ScreenHTML.content.contains("var wall = deckClock.wallOf(date);"))
+        XCTAssertFalse(ScreenHTML.content.contains("drawDial(macWall())"))
+        // 月历格按 Mac 墙钟的 UTC 字段算，不混本机时区的 Date
+        XCTAssertTrue(ScreenHTML.content.contains("new Date(Date.UTC(viewYear, viewMonth, 1)).getUTCDay()"))
+        XCTAssertTrue(ScreenHTML.content.contains("deckClock.onSecond(function () {"))
     }
 
     func testPanelSupportsQRCodeAutoPairing() {
