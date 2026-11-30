@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>副屏主题快闪 · 9 套自动轮播</title>
+<style>
+  :root {
+    --bg: #101112;
+    --ink: #f3f1ec;
+    --muted: rgba(243, 241, 236, .56);
+    --line: rgba(255, 255, 255, .08);
+    --chip: rgba(255, 255, 255, .06);
+    --chip-on: rgba(255, 255, 255, .16);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 13px/1.5 -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+    overflow: hidden;
+  }
+  .stage {
+    position: relative;
+    height: calc(100% - 96px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px 18px 0;
+  }
+  .frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #000;
+    box-shadow: 0 30px 80px -50px rgba(0, 0, 0, .9);
+  }
+  .frame img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity .7s ease;
+  }
+  .frame img.on { opacity: 1; }
+  .tag {
+    position: absolute;
+    left: 14px;
+    top: 12px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(0, 0, 0, .42);
+    backdrop-filter: blur(12px);
+    font-size: 12px;
+    letter-spacing: .02em;
+  }
+  .tag b { font-weight: 650; }
+  .tag i { font-family: ui-monospace, Menlo, monospace; color: var(--muted); font-style: normal; }
+  .bar { height: 96px; padding: 10px 26px 14px; display: flex; flex-direction: column; gap: 12px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip {
+    padding: 5px 11px;
+    border-radius: 999px;
+    background: var(--chip);
+    border: 1px solid transparent;
+    color: var(--muted);
+    cursor: pointer;
+    font-size: 12px;
+    transition: background .2s, color .2s, border-color .2s;
+  }
+  .chip.on { background: var(--chip-on); color: var(--ink); border-color: var(--line); }
+  .track {
+    position: relative;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, .10);
+    overflow: hidden;
+  }
+  .track i {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0;
+    background: #ff3b30;
+    border-radius: 999px;
+    transition: width .12s linear;
+  }
+  .legend { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; }
+  .legend span.on { color: var(--ink); }
+  .hint { position: absolute; right: 18px; bottom: 8px; color: var(--muted); font-size: 11px; }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div class="frame" id="frame">
+    <div class="tag" id="tag"><b>晨光暖米</b><i>morning</i><span id="tagDesc">08:30 起床 · 公寓晨光</span></div>
+    <div class="hint">← → 切换 · 空格暂停</div>
+  </div>
+</div>
+<div class="bar">
+  <div class="chips" id="chips"></div>
+  <div class="track"><i id="progress"></i></div>
+  <div class="legend">
+    <span>08:30 晨光</span>
+    <span>09:30 地铁</span>
+    <span>10:00 上午</span>
+    <span>14:00 午后</span>
+    <span>雨天</span>
+    <span>雪天</span>
+    <span>雾天</span>
+    <span>21:00 黄昏</span>
+    <span>夜晚</span>
+  </div>
+</div>
+<script>
+  var THEMES = [
+    { name: '晨光暖米', id: 'morning', desc: '08:30 起床 · 公寓晨光', img: '../verification/screen-themes/morning.png' },
+    { name: '地铁冷青', id: 'metro', desc: '09:30 通勤 · 早高峰地铁', img: '../verification/screen-themes/metro.png' },
+    { name: '办公上午冷白', id: 'office-am', desc: '10:00–14:00 · 办公室', img: '../verification/screen-themes/office-am.png' },
+    { name: '办公午后暖灰', id: 'office-pm', desc: '14:00–21:00 · 办公室', img: '../verification/screen-themes/office-pm.png' },
+    { name: '雨天青灰', id: 'rain', desc: '白天 + 雨/雷（天气联动）', img: '../verification/screen-themes/rain.png' },
+    { name: '雪天冷白', id: 'snow', desc: '白天 + 雪（天气联动）', img: '../verification/screen-themes/snow.png' },
+    { name: '雾天灰白', id: 'mist', desc: '白天 + 雾/霾（天气联动）', img: '../verification/screen-themes/mist.png' },
+    { name: '黄昏暖灰', id: 'dusk', desc: '21:00 通勤 · 晚高峰地铁', img: '../verification/screen-themes/dusk.png' },
+    { name: '夜晚深灰', id: 'dark', desc: '跨夜 · 梦境', img: '../verification/screen-themes/dark.png' }
+  ];
+  var DURATION = 1100;          /* 快速滚动：每套停留 1.1 秒 */
+  var frame = document.getElementById('frame');
+  var tagName = document.getElementById('tag').querySelector('b');
+  var tagId = document.getElementById('tag').querySelector('i');
+  var tagDesc = document.getElementById('tagDesc');
+  var chips = document.getElementById('chips');
+  var progress = document.getElementById('progress');
+  var legendItems = document.querySelectorAll('.legend span');
+
+  var layers = THEMES.map(function (theme) {
+    var img = document.createElement('img');
+    img.src = theme.img;
+    img.alt = theme.name;
+    frame.appendChild(img);
+    return img;
+  });
+  var chipEls = THEMES.map(function (theme, index) {
+    var chip = document.createElement('button');
+    chip.className = 'chip';
+    chip.textContent = theme.name;
+    chip.addEventListener('click', function () { show(index, true); });
+    chips.appendChild(chip);
+    return chip;
+  });
+
+  var current = 0;
+  var playing = true;
+  var timer = null;
+  var startAt = 0;
+
+  function show(index, manual) {
+    current = (index + THEMES.length) % THEMES.length;
+    var theme = THEMES[current];
+    layers.forEach(function (layer, i) { layer.classList.toggle('on', i === current); });
+    chipEls.forEach(function (chip, i) { chip.classList.toggle('on', i === current); });
+    legendItems.forEach(function (item, i) { item.classList.toggle('on', i === current); });
+    tagName.textContent = theme.name;
+    tagId.textContent = theme.id;
+    tagDesc.textContent = theme.desc;
+    startAt = performance.now();
+    progress.style.width = '0%';
+    if (manual) { restart(); }
+  }
+
+  function restart() {
+    clearInterval(timer);
+    if (!playing) { return; }
+    timer = setInterval(function () { show(current + 1); }, DURATION);
+  }
+
+  function tick() {
+    if (!playing) { return; }
+    var ratio = Math.min(1, (performance.now() - startAt) / DURATION);
+    progress.style.width = (ratio * 100).toFixed(1) + '%';
+    requestAnimationFrame(tick);
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'ArrowRight') { show(current + 1, true); }
+    else if (event.key === 'ArrowLeft') { show(current - 1, true); }
+    else if (event.code === 'Space') {
+      playing = !playing;
+      if (playing) { restart(); } else { clearInterval(timer); }
+    }
+  });
+
+  show(0);
+  restart();
+  tick();
+</script>
+</body>
+</html>
