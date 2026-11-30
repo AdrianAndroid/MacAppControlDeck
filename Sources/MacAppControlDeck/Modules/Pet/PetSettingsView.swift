@@ -173,6 +173,10 @@ struct PetSettingsView: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
                 Toggle("显示底部快捷栏", isOn: $dockSettings.enabled)
+                Toggle("按桌宠宽度换行显示", isOn: $dockSettings.wrapRows)
+                Text("开启：以桌宠宽度为基准自动换行，图标再多也不会藏在滚动里；关闭：单行显示，超出部分长按横向拖动滚动。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 HStack {
                     Text("图标来源")
                     Picker("", selection: $dockSettings.source) {

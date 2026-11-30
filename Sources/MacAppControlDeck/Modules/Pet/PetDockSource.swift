@@ -95,6 +95,33 @@ enum PetDockLayout {
         }
         return index < appCount ? .app(index) : nil
     }
+
+    /// 换行模式的二维命中：先按行列还原格子，再映射到刷新格或应用。
+    static func wrappedTarget(content: CGPoint,
+                              paddingX: CGFloat,
+                              paddingY: CGFloat,
+                              tile: CGFloat,
+                              spacing: CGFloat,
+                              appCount: Int,
+                              hasRefresh: Bool,
+                              columns: Int) -> PetDockHitTarget? {
+        let step = tile + spacing
+        guard step > 0, columns > 0 else { return nil }
+        let col = Int(floor((content.x - paddingX) / step))
+        let row = Int(floor((content.y - paddingY) / step))
+        guard col >= 0, col < columns, row >= 0 else { return nil }
+        let withinX = content.x - (paddingX + CGFloat(col) * step)
+        let withinY = content.y - (paddingY + CGFloat(row) * step)
+        guard withinX >= 0, withinX <= tile, withinY >= 0, withinY <= tile else { return nil }
+
+        let index = row * columns + col
+        let total = tileCount(appCount: appCount, hasRefresh: hasRefresh)
+        guard index < total else { return nil }
+        if hasRefresh {
+            return index == 0 ? .refresh : .app(index - 1)
+        }
+        return .app(index)
+    }
 }
 
 /// 快捷栏列表来源：Deck 配置的应用，或当前运行中的应用。

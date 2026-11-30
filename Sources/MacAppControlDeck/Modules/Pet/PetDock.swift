@@ -31,6 +31,7 @@ final class PetDockSettings: ObservableObject {
         static let halfLife = "pet.dock.halfLifeDays"
         static let runningDot = "pet.dock.runningDot"
         static let markLast = "pet.dock.markLastClicked"
+        static let wrap = "pet.dock.wrap"
     }
 
     private let defaults: UserDefaults
@@ -44,6 +45,8 @@ final class PetDockSettings: ObservableObject {
     @Published var halfLifeDays: Int { didSet { save(Key.halfLife, halfLifeDays) } }
     @Published var showRunningDot: Bool { didSet { save(Key.runningDot, showRunningDot) } }
     @Published var markLastClicked: Bool { didSet { save(Key.markLast, markLastClicked) } }
+    /// 以桌宠宽度为基准换行显示；关闭则单行 + 长按横向拖动滚动。
+    @Published var wrapRows: Bool { didSet { save(Key.wrap, wrapRows) } }
 
     init(defaults: UserDefaults = .standard, notifiesCenter: Bool = true) {
         self.defaults = defaults
@@ -55,6 +58,7 @@ final class PetDockSettings: ObservableObject {
         halfLifeDays = defaults.object(forKey: Key.halfLife) as? Int ?? 7
         showRunningDot = defaults.object(forKey: Key.runningDot) as? Bool ?? true
         markLastClicked = defaults.object(forKey: Key.markLast) as? Bool ?? true
+        wrapRows = defaults.object(forKey: Key.wrap) as? Bool ?? true
         loading = false
     }
 
@@ -186,13 +190,13 @@ final class PetDockCenter {
     }
 
     func settingsChanged() {
-        hosting?.rootView = PetDockView(size: lastSize)
+        hosting?.rootView = PetDockView(size: lastSize, width: lastPetFrame.width)
         guard petVisible else { return }
         refreshContent(force: true)
     }
 
     func statsChanged() {
-        hosting?.rootView = PetDockView(size: lastSize)
+        hosting?.rootView = PetDockView(size: lastSize, width: lastPetFrame.width)
     }
 
     func show(petFrame: NSRect, size: PetSize) {
@@ -289,7 +293,7 @@ final class PetDockCenter {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.hidesOnDeactivate = false
         panel.isMovable = false
-        let hosting = NSHostingView(rootView: PetDockView(size: lastSize))
+        let hosting = NSHostingView(rootView: PetDockView(size: lastSize, width: lastPetFrame.width))
         hosting.autoresizingMask = [.width, .height]
         panel.contentView = hosting
         panel.contentView?.wantsLayer = true
@@ -302,13 +306,15 @@ final class PetDockCenter {
         guard let panel else { return }
         PetDockTooltip.shared.hide()
         let metrics = PetDockMetrics(size: lastSize, width: lastPetFrame.width)
-        hosting?.rootView = PetDockView(size: lastSize)
+        hosting?.rootView = PetDockView(size: lastSize, width: lastPetFrame.width)
         lastCount = count
-        let dockWidth = metrics.dockWidth(count: count)
+        let wrapped = PetDockSettings.shared.wrapRows
+        let dockWidth = metrics.dockWidth(count: count, wrapped: wrapped)
+        let dockHeight = metrics.dockHeight(count: count, wrapped: wrapped)
         let origin = NSPoint(x: lastPetFrame.minX + (lastPetFrame.width - dockWidth) / 2,
-                              y: lastPetFrame.minY - metrics.height)
+                              y: lastPetFrame.minY - dockHeight)
         panel.setFrame(NSRect(origin: origin,
-                              size: NSSize(width: dockWidth, height: metrics.height)),
+                              size: NSSize(width: dockWidth, height: dockHeight)),
                        display: true)
         panel.orderFrontRegardless()
     }
@@ -342,8 +348,35 @@ struct PetDockMetrics {
     }
 
     /// 条宽取「内容宽度」与「桌宠窗口宽度」的较小值：图标少时收缩，图标多时撑满靠拖动滚动。
-    func dockWidth(count: Int) -> CGFloat {
+    func dockWidth(count: Int, wrapped: Bool = false) -> CGFloat {
         guard count > 0 else { return 0 }
+        if wrapped {
+            let cols = CGFloat(columns(count: count))
+            let content = cols * tile + (cols - 1) * spacing + paddingX * 2
+            return min(width, content)
+        }
         return min(width, contentWidth(count: count))
+    }
+
+    // MARK: - 换行（以桌宠窗口宽度为基准）
+
+    /// 每行能放几格：按桌宠宽度扣掉左右内边距，至少 1 格。
+    func columns(count: Int) -> Int {
+        guard count > 0, width > 0 else { return max(1, count) }
+        let usable = max(tile, width - paddingX * 2)
+        let per = Int(floor((usable + spacing) / (tile + spacing)))
+        return max(1, min(count, per))
+    }
+
+    func rows(count: Int) -> Int {
+        let cols = columns(count: count)
+        return Int(ceil(Double(count) / Double(cols)))
+    }
+
+    /// 换行后的整体高度：行数 × 格高 + 行距 + 上下内边距。
+    func dockHeight(count: Int, wrapped: Bool) -> CGFloat {
+        guard wrapped, count > 0 else { return height }
+        let r = CGFloat(rows(count: count))
+        return r * tile + (r - 1) * spacing + paddingY * 2
     }
 }

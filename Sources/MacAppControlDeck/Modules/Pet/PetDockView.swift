@@ -6,6 +6,8 @@ import SwiftUI
 /// 列表来源由 `PetDockSettings.source` 决定：Deck 配置的应用，或当前运行中的应用。
 struct PetDockView: View {
     let size: PetSize
+    /// 桌宠窗口宽度：换行模式以它为基准分列。
+    let width: CGFloat
 
     @ObservedObject private var settings = PetDockSettings.shared
     @ObservedObject private var stats = PetDockStats.shared
@@ -23,13 +25,16 @@ struct PetDockView: View {
     @State private var tooltipID: String?
     @State private var refreshSpin: Double = 0
 
-    init(size: PetSize) {
+    init(size: PetSize, width: CGFloat = 0) {
         self.size = size
+        self.width = width
         _runningApps = State(initialValue: PetDockFeed.apps(for: PetDockSettings.shared.source,
                                                            configured: DeckState.shared.appButtons))
     }
 
-    private var metrics: PetDockMetrics { PetDockMetrics(size: size, width: 0) }
+    private var metrics: PetDockMetrics { PetDockMetrics(size: size, width: width) }
+
+    private var wrapped: Bool { settings.wrapRows }
 
     /// 运行来源下最前面多一格刷新按钮。
     private var showsRefresh: Bool { PetDockLayout.hasRefresh(source: settings.source) }
@@ -50,45 +55,64 @@ struct PetDockView: View {
             let spacing = metrics.spacing
             let tile = metrics.tile
             let padding = metrics.paddingX
-            let contentWidth = metrics.contentWidth(count: PetDockLayout.tileCount(appCount: apps.count,
-                                                                                  hasRefresh: showsRefresh))
+            let count = PetDockLayout.tileCount(appCount: apps.count, hasRefresh: showsRefresh)
+            let contentWidth = metrics.contentWidth(count: count)
             let maxScroll = max(0, contentWidth - geo.size.width)
+            let columns = metrics.columns(count: count)
 
-            HStack(spacing: spacing) {
-                if showsRefresh {
-                    refreshTile(tile: tile, maxScroll: maxScroll)
-                }
-                ForEach(Array(apps.enumerated()), id: \.element.id) { index, button in
-                    tileView(button,
-                             index: index + (showsRefresh ? 1 : 0),
-                             tile: tile,
-                             spacing: spacing,
-                             padding: padding,
-                             maxScroll: maxScroll)
+            Group {
+                if wrapped {
+                    VStack(alignment: .leading, spacing: spacing) {
+                        ForEach(0..<metrics.rows(count: count), id: \.self) { row in
+                            HStack(spacing: spacing) {
+                                ForEach(0..<columns, id: \.self) { col in
+                                    let index = row * columns + col
+                                    if index < count {
+                                        tileContent(index: index,
+                                                    tile: tile,
+                                                    anchorX: padding + CGFloat(col) * (tile + spacing) + tile / 2)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, padding)
+                    .padding(.vertical, metrics.paddingY)
+                    .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+                } else {
+                    HStack(spacing: spacing) {
+                        ForEach(0..<count, id: \.self) { index in
+                            tileContent(index: index,
+                                        tile: tile,
+                                        anchorX: padding + CGFloat(index) * (tile + spacing) + tile / 2
+                                            + clampedOffset(maxScroll))
+                        }
+                    }
+                    .padding(.horizontal, padding)
+                    .frame(width: contentWidth, height: metrics.height, alignment: .leading)
+                    .offset(x: clampedOffset(maxScroll))
+                    .frame(width: geo.size.width, height: metrics.height, alignment: .leading)
+                    .clipped()
+                    .mask(
+                        HStack(spacing: 0) {
+                            if clampedOffset(maxScroll) < -0.5 {
+                                LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
+                                    .frame(width: 16)
+                            }
+                            Rectangle()
+                            if clampedOffset(maxScroll) > -maxScroll + 0.5 {
+                                LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
+                                    .frame(width: 16)
+                            }
+                        }
+                    )
                 }
             }
-            .padding(.horizontal, padding)
-            .frame(width: contentWidth, height: metrics.height, alignment: .leading)
-            .offset(x: clampedOffset(maxScroll))
-            .frame(width: geo.size.width, height: metrics.height, alignment: .leading)
-            .clipped()
-            .mask(
-                HStack(spacing: 0) {
-                    if clampedOffset(maxScroll) < -0.5 {
-                        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: 16)
-                    }
-                    Rectangle()
-                    if clampedOffset(maxScroll) > -maxScroll + 0.5 {
-                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing)
-                            .frame(width: 16)
-                    }
-                }
-            )
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { value in
+                        guard !wrapped else { return }
                         if abs(value.translation.width) >= 3 {
                             if !scrolling { cancelTooltip() }
                             scrolling = true
@@ -100,12 +124,18 @@ struct PetDockView: View {
                     .onEnded { value in
                         offset = clampedOffset(maxScroll)
                         dragStart = 0
-                        let moved = abs(value.translation.width) >= 3
+                        let moved = abs(value.translation.width) >= 3 || abs(value.translation.height) >= 3
                         scrolling = false
                         guard !moved else { return }
-                        activateAt(localX: value.startLocation.x,
-                                   width: geo.size.width,
-                                   spacing: spacing, tile: tile, padding: padding)
+                        if wrapped {
+                            activateWrapped(at: value.startLocation,
+                                            columns: columns,
+                                            spacing: spacing, tile: tile, padding: padding)
+                        } else {
+                            activateAt(localX: value.startLocation.x,
+                                       width: geo.size.width,
+                                       spacing: spacing, tile: tile, padding: padding)
+                        }
                     }
             )
             .background(
@@ -127,12 +157,29 @@ struct PetDockView: View {
             }
             .onDisappear { cancelTooltip() }
         }
-        .frame(height: metrics.height)
+        .frame(height: dockHeight)
     }
 
-    // MARK: - 单个图标
+    /// 按格序取内容：运行来源下第 0 格是刷新按钮，其余对应应用。
+    @ViewBuilder
+    private func tileContent(index: Int, tile: CGFloat, anchorX: CGFloat) -> some View {
+        if showsRefresh && index == 0 {
+            refreshTile(tile: tile, anchorX: anchorX)
+        } else {
+            let appIndex = index - (showsRefresh ? 1 : 0)
+            if appIndex >= 0 && appIndex < apps.count {
+                tileView(apps[appIndex], anchorX: anchorX, tile: tile)
+            }
+        }
+    }
 
-    private func tileView(_ button: ButtonConfig, index: Int, tile: CGFloat, spacing: CGFloat, padding: CGFloat, maxScroll: CGFloat) -> some View {
+    private var dockHeight: CGFloat {
+        let count = PetDockLayout.tileCount(appCount: apps.count, hasRefresh: showsRefresh)
+        return metrics.dockHeight(count: count, wrapped: wrapped)
+    }
+
+
+    private func tileView(_ button: ButtonConfig, anchorX: CGFloat, tile: CGFloat) -> some View {
         let isLast = settings.markLastClicked && stats.lastClickedID == button.bundleID
         let running = settings.source == .deckApps
             && settings.showRunningDot
@@ -162,13 +209,12 @@ struct PetDockView: View {
             .animation(.easeOut(duration: 0.15), value: hovered)
             .opacity(isLast ? 0.45 : 1)
             .contentShape(RoundedRectangle(cornerRadius: radius))
-        let centerX = padding + CGFloat(index) * (tile + spacing) + tile / 2 + clampedOffset(maxScroll)
         return content
             .onHover { inside in
                 hoveredID = inside ? button.id : (hoveredID == button.id ? nil : hoveredID)
                 if inside {
                     NSCursor.pointingHand.push()
-                    scheduleTooltip(id: button.id, text: button.name, centerX: centerX)
+                    scheduleTooltip(id: button.id, text: button.name, centerX: anchorX)
                 } else {
                     NSCursor.pop()
                     cancelTooltip(if: button.id)
@@ -177,10 +223,9 @@ struct PetDockView: View {
     }
 
     /// 刷新格：与图标同尺寸同视觉，点击立即重读运行列表。
-    private func refreshTile(tile: CGFloat, maxScroll: CGFloat) -> some View {
+    private func refreshTile(tile: CGFloat, anchorX: CGFloat) -> some View {
         let radius = tile * 0.24
         let hovered = hoveredID == Self.refreshID
-        let centerX = metrics.paddingX + tile / 2 + clampedOffset(maxScroll)
         return Image(systemName: "arrow.clockwise")
             .font(.system(size: tile * 0.5, weight: .semibold))
             .foregroundStyle(Color.white.opacity(0.85))
@@ -197,7 +242,7 @@ struct PetDockView: View {
                 hoveredID = inside ? Self.refreshID : (hoveredID == Self.refreshID ? nil : hoveredID)
                 if inside {
                     NSCursor.pointingHand.push()
-                    scheduleTooltip(id: Self.refreshID, text: "刷新运行列表", centerX: centerX)
+                    scheduleTooltip(id: Self.refreshID, text: "刷新运行列表", centerX: anchorX)
                 } else {
                     NSCursor.pop()
                     cancelTooltip(if: Self.refreshID)
@@ -241,6 +286,25 @@ struct PetDockView: View {
                                     spacing: spacing,
                                     appCount: apps.count,
                                     hasRefresh: showsRefresh) {
+        case .refresh:
+            refreshRunningNow()
+        case .app(let index):
+            activate(apps[index])
+        case nil:
+            break
+        }
+    }
+
+    /// 换行模式按二维坐标命中一格。
+    private func activateWrapped(at point: CGPoint, columns: Int, spacing: CGFloat, tile: CGFloat, padding: CGFloat) {
+        switch PetDockLayout.wrappedTarget(content: point,
+                                          paddingX: padding,
+                                          paddingY: metrics.paddingY,
+                                          tile: tile,
+                                          spacing: spacing,
+                                          appCount: apps.count,
+                                          hasRefresh: showsRefresh,
+                                          columns: columns) {
         case .refresh:
             refreshRunningNow()
         case .app(let index):
