@@ -367,4 +367,11 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("'--sky-1': p.sky1"))
         XCTAssertTrue(ScreenHTML.content.contains("'--sun-x': p.sx"))
     }
+
+    func testTimePreviewSpeedChannelExists() {
+        // 网页快速预览：?tSpeed=30 即 1 秒 = 30 模拟分钟；只影响胶囊时间，不写 sessionStorage。
+        XCTAssertTrue(ScreenHTML.content.contains("var demoSpeed = 0"))
+        XCTAssertTrue(ScreenHTML.content.contains("demoOffset = (demoOffset + dt * demoSpeed) % 1440"))
+        XCTAssertTrue(ScreenHTML.content.contains("demoSpeed <= 0 && (!lastSave"), "演示模式不得污染时间基准")
+    }
 }
