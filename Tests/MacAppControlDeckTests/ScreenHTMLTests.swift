@@ -357,4 +357,14 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("theme.indexOf('office') === 0"), "只对办公室场景叠加小时调色板")
         XCTAssertTrue(ScreenHTML.content.contains("!manual && !qaTheme"), "手动锁定与 QA 截图不叠加小时调色板")
     }
+
+    func testHourlySkyColorsAreDefined() {
+        // 背景换成「天空渐变 + 太阳光晕」：每小时都有 sky1/sky2/光晕位置，且主题块使用这些令牌。
+        XCTAssertTrue(ScreenHTML.content.contains("linear-gradient(180deg, var(--sky-1, var(--bg))"))
+        XCTAssertTrue(ScreenHTML.content.contains("radial-gradient(70% 55% at var(--sun-x, 50%) var(--sun-y, 0%)"))
+        let skyCount = ScreenHTML.content.components(separatedBy: "sky1: '#").count - 1
+        XCTAssertEqual(skyCount, 11, "11 个小时都要有天空色")
+        XCTAssertTrue(ScreenHTML.content.contains("'--sky-1': p.sky1"))
+        XCTAssertTrue(ScreenHTML.content.contains("'--sun-x': p.sx"))
+    }
 }
