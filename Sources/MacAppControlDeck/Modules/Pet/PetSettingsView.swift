@@ -159,7 +159,7 @@ struct PetSettingsView: View {
         case .deckApps:
             return "只取手机 Deck 里的「应用」按钮；快捷操作与命令按钮不显示。当前 \(deck.appButtons.count) 个。"
         case .runningApps:
-            return "显示当前正在运行的普通应用（含 Finder），随启动与退出自动增减；不含菜单栏后台程序。"
+            return "显示当前正在运行的普通应用（含 Finder），随启动与退出自动增减；不含菜单栏后台程序。最前面的 ↻ 可立即刷新列表，不用等自动轮询。"
         }
     }
 

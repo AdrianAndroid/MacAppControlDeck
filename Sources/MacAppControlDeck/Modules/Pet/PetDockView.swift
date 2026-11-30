@@ -21,6 +21,7 @@ struct PetDockView: View {
     @State private var runningBundleIDs: Set<String> = []
     @State private var tooltipWork: DispatchWorkItem?
     @State private var tooltipID: String?
+    @State private var refreshSpin: Double = 0
 
     init(size: PetSize) {
         self.size = size
@@ -29,6 +30,11 @@ struct PetDockView: View {
     }
 
     private var metrics: PetDockMetrics { PetDockMetrics(size: size, width: 0) }
+
+    /// 运行来源下最前面多一格刷新按钮。
+    private var showsRefresh: Bool { PetDockLayout.hasRefresh(source: settings.source) }
+
+    private static let refreshID = "pet.dock.refresh"
 
     /// 当前来源的原始列表；排序仍交给共享服务。
     private var sourceApps: [ButtonConfig] {
@@ -44,12 +50,21 @@ struct PetDockView: View {
             let spacing = metrics.spacing
             let tile = metrics.tile
             let padding = metrics.paddingX
-            let contentWidth = metrics.contentWidth(count: apps.count)
+            let contentWidth = metrics.contentWidth(count: PetDockLayout.tileCount(appCount: apps.count,
+                                                                                  hasRefresh: showsRefresh))
             let maxScroll = max(0, contentWidth - geo.size.width)
 
             HStack(spacing: spacing) {
+                if showsRefresh {
+                    refreshTile(tile: tile, maxScroll: maxScroll)
+                }
                 ForEach(Array(apps.enumerated()), id: \.element.id) { index, button in
-                    tileView(button, index: index, tile: tile, spacing: spacing, padding: padding, maxScroll: maxScroll)
+                    tileView(button,
+                             index: index + (showsRefresh ? 1 : 0),
+                             tile: tile,
+                             spacing: spacing,
+                             padding: padding,
+                             maxScroll: maxScroll)
                 }
             }
             .padding(.horizontal, padding)
@@ -153,7 +168,7 @@ struct PetDockView: View {
                 hoveredID = inside ? button.id : (hoveredID == button.id ? nil : hoveredID)
                 if inside {
                     NSCursor.pointingHand.push()
-                    scheduleTooltip(button, centerX: centerX)
+                    scheduleTooltip(id: button.id, text: button.name, centerX: centerX)
                 } else {
                     NSCursor.pop()
                     cancelTooltip(if: button.id)
@@ -161,13 +176,42 @@ struct PetDockView: View {
             }
     }
 
+    /// 刷新格：与图标同尺寸同视觉，点击立即重读运行列表。
+    private func refreshTile(tile: CGFloat, maxScroll: CGFloat) -> some View {
+        let radius = tile * 0.24
+        let hovered = hoveredID == Self.refreshID
+        let centerX = metrics.paddingX + tile / 2 + clampedOffset(maxScroll)
+        return Image(systemName: "arrow.clockwise")
+            .font(.system(size: tile * 0.5, weight: .semibold))
+            .foregroundStyle(Color.white.opacity(0.85))
+            .rotationEffect(.degrees(refreshSpin))
+            .frame(width: tile, height: tile)
+            .background(
+                RoundedRectangle(cornerRadius: radius, style: .continuous)
+                    .fill(Color.white.opacity(hovered ? 0.12 : 0))
+            )
+            .scaleEffect(hovered ? 1.06 : 1)
+            .animation(.easeOut(duration: 0.15), value: hovered)
+            .contentShape(RoundedRectangle(cornerRadius: radius))
+            .onHover { inside in
+                hoveredID = inside ? Self.refreshID : (hoveredID == Self.refreshID ? nil : hoveredID)
+                if inside {
+                    NSCursor.pointingHand.push()
+                    scheduleTooltip(id: Self.refreshID, text: "刷新运行列表", centerX: centerX)
+                } else {
+                    NSCursor.pop()
+                    cancelTooltip(if: Self.refreshID)
+                }
+            }
+    }
+
     // MARK: - 悬停提示
 
-    private func scheduleTooltip(_ button: ButtonConfig, centerX: CGFloat) {
+    private func scheduleTooltip(id: String, text: String, centerX: CGFloat) {
         cancelTooltip()
-        tooltipID = button.id
+        tooltipID = id
         let work = DispatchWorkItem {
-            PetDockTooltip.shared.show(text: button.name, anchorX: centerX)
+            PetDockTooltip.shared.show(text: text, anchorX: centerX)
         }
         tooltipWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: work)
@@ -188,14 +232,30 @@ struct PetDockView: View {
 
     /// 松手时按横坐标命中一格（内容坐标 = 触点 − 当前偏移），位移 <3px 视为点击。
     private func activateAt(localX: CGFloat, width: CGFloat, spacing: CGFloat, tile: CGFloat, padding: CGFloat) {
-        let contentWidth = metrics.contentWidth(count: apps.count)
+        let contentWidth = metrics.contentWidth(count: PetDockLayout.tileCount(appCount: apps.count,
+                                                                              hasRefresh: showsRefresh))
         let contentX = localX - clampedOffset(max(0, contentWidth - width))
-        let step = tile + spacing
-        let index = Int(floor((contentX - padding) / step))
-        guard index >= 0, index < apps.count else { return }
-        let within = contentX - (padding + CGFloat(index) * step)
-        guard within >= 0, within <= tile else { return }
-        activate(apps[index])
+        switch PetDockLayout.target(contentX: contentX,
+                                    padding: padding,
+                                    tile: tile,
+                                    spacing: spacing,
+                                    appCount: apps.count,
+                                    hasRefresh: showsRefresh) {
+        case .refresh:
+            refreshRunningNow()
+        case .app(let index):
+            activate(apps[index])
+        case nil:
+            break
+        }
+    }
+
+    /// 刷新格点击：立即重读运行列表，解除排序冻结，一次点击拿到最新结果。
+    private func refreshRunningNow() {
+        cancelTooltip()
+        withAnimation(.easeInOut(duration: 0.45)) { refreshSpin += 360 }
+        ordering.resortNow()
+        refreshRunning(force: true)
     }
 
     private func activate(_ button: ButtonConfig) {
@@ -205,11 +265,11 @@ struct PetDockView: View {
         refreshRunning()
     }
 
-    private func refreshRunning() {
+    private func refreshRunning(force: Bool = false) {
         runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier })
         guard settings.source == .runningApps else { return }
         let latest = PetDockFeed.apps(for: .runningApps, configured: deck.appButtons)
-        guard latest.map(\.id) != runningApps.map(\.id) else { return }
+        guard force || latest.map(\.id) != runningApps.map(\.id) else { return }
         runningApps = latest
         PetDockCenter.shared.dockContentChanged()
     }

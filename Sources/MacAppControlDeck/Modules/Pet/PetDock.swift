@@ -249,7 +249,9 @@ final class PetDockCenter {
         }
         ensurePanel()
         visible = true
-        relayout(count: apps.count)
+        // 运行来源最前面多一格刷新按钮，条宽要把它算进去，否则最后一格会被裁掉。
+        relayout(count: PetDockLayout.tileCount(appCount: apps.count,
+                                                hasRefresh: PetDockLayout.hasRefresh(source: PetDockSettings.shared.source)))
     }
 
     private func hideDock() {

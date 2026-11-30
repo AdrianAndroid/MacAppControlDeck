@@ -54,6 +54,49 @@ struct PetDockRunningApp: Equatable {
     }
 }
 
+/// 快捷栏上的一次点击会落在哪一格。
+enum PetDockHitTarget: Equatable {
+    /// 运行来源下最前面的刷新格。
+    case refresh
+    case app(Int)
+}
+
+/// 快捷栏排版与命中：运行来源在最前面多一格刷新按钮，其余仍是应用图标。
+enum PetDockLayout {
+    /// 运行来源是否显示刷新格。
+    static func hasRefresh(source: PetDockSource) -> Bool {
+        source == .runningApps
+    }
+
+    /// 胶囊里一共几格（含刷新格）。
+    static func tileCount(appCount: Int, hasRefresh: Bool) -> Int {
+        max(0, appCount) + (hasRefresh ? 1 : 0)
+    }
+
+    /// 按内容坐标（已扣除滚动偏移）判定落在哪一格；落在间距或界外返回 nil。
+    static func target(contentX: CGFloat,
+                       padding: CGFloat,
+                       tile: CGFloat,
+                       spacing: CGFloat,
+                       appCount: Int,
+                       hasRefresh: Bool) -> PetDockHitTarget? {
+        let step = tile + spacing
+        guard step > 0 else { return nil }
+        let raw = (contentX - padding) / step
+        guard raw >= 0 else { return nil }
+        let index = Int(floor(raw))
+        let within = contentX - (padding + CGFloat(index) * step)
+        guard within >= 0, within <= tile else { return nil }
+
+        if hasRefresh {
+            if index == 0 { return .refresh }
+            let appIndex = index - 1
+            return appIndex < appCount ? .app(appIndex) : nil
+        }
+        return index < appCount ? .app(index) : nil
+    }
+}
+
 /// 快捷栏列表来源：Deck 配置的应用，或当前运行中的应用。
 ///
 /// 运行中的应用被合成为临时 `ButtonConfig`（不落盘、不进手机面板），
