@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// 桌宠底部快捷栏：单行、宽度等于桌宠窗口，超出部分靠长按拖动横向滚动。
@@ -155,6 +156,15 @@ struct PetDockView: View {
             .onReceive(deck.$buttons) { _ in
                 refreshRunning()
             }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(
+                for: NSWorkspace.didTerminateApplicationNotification)) { _ in
+                // 退出（含右键菜单退出）是异步的：进程真正结束后立刻重读列表，不等 3 秒轮询。
+                refreshRunning(force: true)
+            }
+            .onReceive(NSWorkspace.shared.notificationCenter.publisher(
+                for: NSWorkspace.didLaunchApplicationNotification)) { _ in
+                refreshRunning()
+            }
             .onDisappear { cancelTooltip() }
         }
         .frame(height: dockHeight)
@@ -233,6 +243,12 @@ struct PetDockView: View {
         cancelTooltip()
         PetDockTerminator.quit(bundleID: button.bundleID, force: force)
         refreshRunning(force: true)
+        // terminate 是异步的：进程可能几秒后才真正退出，补两次刷新兜住。
+        for delay in [0.6, 1.6] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                PetDockCenter.shared.dockContentChanged()
+            }
+        }
     }
 
     /// 刷新格：与图标同尺寸同视觉，点击立即重读运行列表。
