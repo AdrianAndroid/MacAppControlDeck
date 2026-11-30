@@ -2769,6 +2769,80 @@
                    'office-golden', 'office-overtime', 'rain', 'snow', 'mist', 'dusk', 'dark'];
   var LIGHT_FAMILY = { morning: 1, metro: 1, 'office-am': 1, 'office-noon': 1,
                        'office-pm': 1, 'office-golden': 1, 'office-overtime': 1 };
+  /* ---- 上班时间按小时微调：11 套调色板，每小时一套，色相/明度差看得见 ---- */
+  var OFFICE_HOURLY = [
+    { h: 10, bg: '#e7ebe7', bg2: '#dce2dc', ink: '#20251f', muted: '#5a635a', ring1: '#f0f5f0', ring2: '#d9e0d8' },
+    { h: 11, bg: '#eaebe3', bg2: '#e0e1d8', ink: '#22251d', muted: '#5d6157', ring1: '#f3f4ec', ring2: '#dcdfd4' },
+    { h: 12, bg: '#f1e9d5', bg2: '#e8dfc8', ink: '#272015', muted: '#605845', ring1: '#f9f3e3', ring2: '#e7dcc2' },
+    { h: 13, bg: '#efe5cd', bg2: '#e6dbc1', ink: '#261f13', muted: '#5f5644', ring1: '#f8f1dd', ring2: '#e3d7bb' },
+    { h: 14, bg: '#eae5da', bg2: '#e0dbd0', ink: '#241f18', muted: '#5c574e', ring1: '#f3efe6', ring2: '#dcd6ca' },
+    { h: 15, bg: '#e8e1d4', bg2: '#ded7c8', ink: '#231e16', muted: '#5c5549', ring1: '#f2ece0', ring2: '#dad2c2' },
+    { h: 16, bg: '#e7dfcf', bg2: '#ddd4c2', ink: '#231d13', muted: '#5c5345', ring1: '#f1e9da', ring2: '#d8cfbb' },
+    { h: 17, bg: '#eaddc6', bg2: '#e0d2b8', ink: '#251d10', muted: '#5e533f', ring1: '#f5ecd9', ring2: '#dccdb0' },
+    { h: 18, bg: '#e8d8bb', bg2: '#decbaa', ink: '#241c0e', muted: '#5f5138', ring1: '#f4ead3', ring2: '#dac7a4' },
+    { h: 19, bg: '#e1d5c5', bg2: '#d6c9b7', ink: '#231d14', muted: '#5a5142', ring1: '#ece3d5', ring2: '#d0c2ad' },
+    { h: 20, bg: '#dbd2c7', bg2: '#d0c6ba', ink: '#211c16', muted: '#564f46', ring1: '#e7dfd6', ring2: '#c9bfb2' }
+  ];
+  var INLINE_KEYS = ['--bg', '--bg-2', '--ink', '--ink-92', '--ink-82', '--muted', '--ink-72', '--ink-38',
+                     '--ring-1', '--ring-2', '--card-bg', '--card-line', '--card-shadow', '--wx-asset-filter'];
+
+  function hourlyPalette(hour) {
+    var best = OFFICE_HOURLY[0];
+    for (var i = 0; i < OFFICE_HOURLY.length; i++) {
+      if (OFFICE_HOURLY[i].h <= hour) { best = OFFICE_HOURLY[i]; }
+    }
+    return best;
+  }
+
+  function hexRGB(hex) {
+    var v = hex.replace('#', '');
+    return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
+  }
+  function rgbaOf(hex, alpha) {
+    var c = hexRGB(hex);
+    return 'rgba(' + c[0] + ', ' + c[1] + ', ' + c[2] + ', ' + alpha + ')';
+  }
+
+  function applyInlinePalette(p) {
+    var vars = {
+      '--bg': p.bg,
+      '--bg-2': p.bg2,
+      '--ink': p.ink,
+      '--ink-92': rgbaOf(p.ink, .92),
+      '--ink-82': rgbaOf(p.ink, .82),
+      '--muted': p.muted,
+      '--ink-72': rgbaOf(p.ink, .72),
+      '--ink-38': rgbaOf(p.ink, .38),
+      '--ring-1': p.ring1,
+      '--ring-2': p.ring2,
+      '--card-bg': 'rgba(255, 255, 255, .48)',
+      '--card-line': rgbaOf(p.ink, .052),
+      '--card-shadow': '0 20px 44px -30px ' + rgbaOf(p.ink, .52),
+      '--wx-asset-filter': 'none'
+    };
+    [document.documentElement, frameEl].forEach(function (el) {
+      if (!el) { return; }
+      Object.keys(vars).forEach(function (key) { el.style.setProperty(key, vars[key]); });
+    });
+  }
+
+  function clearInlinePalette() {
+    [document.documentElement, frameEl].forEach(function (el) {
+      if (!el) { return; }
+      INLINE_KEYS.forEach(function (key) { el.style.removeProperty(key); });
+    });
+  }
+
+  /* QA：?capHour=17 强制某小时的上班调色板，仅截图核对用 */
+  var qaHour = null;
+  try {
+    var hm = new RegExp('[?&]capHour=([^&]*)').exec(location.search);
+    if (hm) {
+      var hv = parseInt(decodeURIComponent(hm[1]), 10);
+      if (!isNaN(hv)) { qaHour = hv; }
+    }
+  } catch (e) {}
+
   /* queryParam 在上一个 IIFE 里，这里自带一份极简版读 QA 参数 */
   var qaTheme = '';
   try {
@@ -2808,11 +2882,25 @@
   function applyTheme() {
     if (moduleName !== 'capsule') { return; }
     var theme = resolveTheme();
-    if (theme === lastAppliedTheme) { return; }
-    lastAppliedTheme = theme;
+
+    /* 上班时间：自动模式下再按「小时」覆盖一层调色板，差异比只分段更明显；
+       手动锁定、天气联动、QA 主题截图时不叠加。 */
+    var manual = window.DECK_THEME_PREF && window.DECK_THEME_PREF !== 'auto'
+      && THEME_IDS.indexOf(window.DECK_THEME_PREF) >= 0;
+    var hourly = null;
+    if (qaHour != null) {
+      hourly = hourlyPalette(qaHour);
+    } else if (!manual && !qaTheme && theme.indexOf('office') === 0) {
+      hourly = hourlyPalette(Math.floor(state.clock / 60));
+    }
+
+    var key = theme + '|' + (hourly ? hourly.h : '');
+    if (key === lastAppliedTheme) { return; }
+    lastAppliedTheme = key;
     /* 令牌同时挂到 <html>：html/body 的 color 与未显式设色的元素（如大号温度）才跟着换肤 */
     document.documentElement.dataset.theme = theme;
     frameEl.dataset.theme = theme;
+    if (hourly) { applyInlinePalette(hourly); } else { clearInlinePalette(); }
   }
 
   function drawOnce() {

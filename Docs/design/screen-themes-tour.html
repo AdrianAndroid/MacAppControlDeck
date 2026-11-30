@@ -69,32 +69,27 @@
     <div class="fill" id="fill"></div>
     <div class="knob" id="knob"></div>
   </div>
-  <div class="ticks" id="ticks">
-    <span>08:30 起床</span>
-    <span>09:30 通勤</span>
-    <span>10:00 上午</span>
-    <span>12:00 午休</span>
-    <span>14:00 午后</span>
-    <span>17:00 收尾</span>
-    <span>19:00 加班</span>
-    <span>21:00 通勤</span>
-    <span>21:30 到家</span>
-  </div>
+  <div class="ticks" id="ticks"></div>
 </div>
 <script>
   /* 一天的真实阶段（与 capsule 默认作息一致），主题按「场景 + 时段」推导。 */
   var STAGES = [
-    { start: 510,  end: 570,  name: '起床',       theme: '晨光暖米',     id: 'morning',         img: 'morning' },
-    { start: 570,  end: 600,  name: '早高峰通勤', theme: '地铁冷青',     id: 'metro',           img: 'metro' },
-    { start: 600,  end: 720,  name: '上午工作',   theme: '办公上午冷白', id: 'office-am',       img: 'office-am' },
-    { start: 720,  end: 840,  name: '中午休息',   theme: '午休暖阳',     id: 'office-noon',     img: 'office-noon' },
-    { start: 840,  end: 1020, name: '下午工作',   theme: '办公午后暖灰', id: 'office-pm',       img: 'office-pm' },
-    { start: 1020, end: 1140, name: '收尾',       theme: '收尾琥珀',     id: 'office-golden',   img: 'office-golden' },
-    { start: 1140, end: 1260, name: '加班',       theme: '加班暖灰',     id: 'office-overtime', img: 'office-overtime' },
-    { start: 1260, end: 1290, name: '晚高峰通勤', theme: '黄昏暖灰',     id: 'dusk',            img: 'dusk' },
-    { start: 1290, end: 1410, name: '回家休息',   theme: '夜晚深灰',     id: 'dark',            img: 'dark' }
-  ];
-  var FROM = 510, TO = 1410;         /* 08:30 → 23:30 */
+    { start: 510,  end: 570,  name: '起床',       theme: '晨光暖米',     id: 'morning',   img: 'morning' },
+    { start: 570,  end: 600,  name: '早高峰通勤', theme: '地铁冷青',     id: 'metro',     img: 'metro' },
+    { start: 600,  end: 660,  name: '上午工作',   theme: '办公 10 点',   id: 'office-h10', img: 'hourly/h10' },
+    { start: 660,  end: 720,  name: '上午工作',   theme: '办公 11 点',   id: 'office-h11', img: 'hourly/h11' },
+    { start: 720,  end: 780,  name: '中午休息',   theme: '午休 12 点',   id: 'office-h12', img: 'hourly/h12' },
+    { start: 780,  end: 840,  name: '中午休息',   theme: '午休 13 点',   id: 'office-h13', img: 'hourly/h13' },
+    { start: 840,  end: 900,  name: '下午工作',   theme: '办公 14 点',   id: 'office-h14', img: 'hourly/h14' },
+    { start: 900,  end: 960,  name: '下午工作',   theme: '办公 15 点',   id: 'office-h15', img: 'hourly/h15' },
+    { start: 960,  end: 1020, name: '下午工作',   theme: '办公 16 点',   id: 'office-h16', img: 'hourly/h16' },
+    { start: 1020, end: 1080, name: '收尾',       theme: '收尾 17 点',   id: 'office-h17', img: 'hourly/h17' },
+    { start: 1080, end: 1140, name: '收尾',       theme: '收尾 18 点',   id: 'office-h18', img: 'hourly/h18' },
+    { start: 1140, end: 1200, name: '加班',       theme: '加班 19 点',   id: 'office-h19', img: 'hourly/h19' },
+    { start: 1200, end: 1260, name: '加班',       theme: '加班 20 点',   id: 'office-h20', img: 'hourly/h20' },
+    { start: 1260, end: 1290, name: '晚高峰通勤', theme: '黄昏暖灰',     id: 'dusk',      img: 'dusk' },
+    { start: 1290, end: 1410, name: '回家休息',   theme: '夜晚深灰',     id: 'dark',      img: 'dark' }
+  ];  var FROM = 510, TO = 1410;         /* 08:30 → 23:30 */
   var BASE_SECONDS = 40;             /* 1× 下 40 秒走完 */
   var IMG_BASE = '../verification/screen-themes/';
 
@@ -197,6 +192,14 @@
       seek(STAGES[Math.max(back - 1, 0)].start);
     }
   });
+
+  /* 刻度：每个阶段一条，时间 + 名称（上班时间按小时粒度） */
+  STAGES.forEach(function (stage) {
+    var span = document.createElement('span');
+    span.textContent = clockText(stage.start) + ' ' + stage.name;
+    document.getElementById('ticks').appendChild(span);
+  });
+  tickEls = document.querySelectorAll('.ticks span');
 
   render();
   requestAnimationFrame(loop);

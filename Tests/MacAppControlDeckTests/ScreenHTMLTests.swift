@@ -321,6 +321,40 @@ final class ScreenHTMLTests: XCTestCase {
                       "午后到 17:00 前仍是 office-pm")
         XCTAssertTrue(ScreenHTML.content.contains("return 'office-overtime';"),
                       "19:00 之后进入加班主题")
-        XCTAssertTrue(ScreenHTML.content.contains("theme === lastAppliedTheme"), "重复主题不应反复写 DOM")
+        XCTAssertTrue(ScreenHTML.content.contains("key === lastAppliedTheme"), "重复主题不应反复写 DOM")
+    }
+
+    func testOfficeHourlyPalettesAreCompleteAndLegible() throws {
+        // 上班时间 10–20 点每小时一套调色板；颜色齐全且 ink/bg 对比度达标。
+        let pattern = #"\{ h: (\d+), bg: '#([0-9a-f]{6})', bg2: '#([0-9a-f]{6})', ink: '#([0-9a-f]{6})'"#
+        let regex = try NSRegularExpression(pattern: pattern)
+        var hours: [Int] = []
+        var ratios: [Double] = []
+        regex.enumerateMatches(in: ScreenHTML.content, range: NSRange(ScreenHTML.content.startIndex..., in: ScreenHTML.content)) { match, _, _ in
+            guard let match,
+                  let hRange = Range(match.range(at: 1), in: ScreenHTML.content),
+                  let bgRange = Range(match.range(at: 2), in: ScreenHTML.content),
+                  let inkRange = Range(match.range(at: 4), in: ScreenHTML.content) else { return }
+            hours.append(Int(ScreenHTML.content[hRange]) ?? -1)
+            func rgb(_ hex: Substring) -> (Double, Double, Double) {
+                var v: UInt64 = 0
+                Scanner(string: String(hex)).scanHexInt64(&v)
+                return (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
+            }
+            ratios.append(contrast(rgb(ScreenHTML.content[bgRange]), rgb(ScreenHTML.content[inkRange])))
+        }
+        XCTAssertEqual(hours, Array(10...20), "上班时段应有 10–20 共 11 套每小时调色板")
+        for ratio in ratios {
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "每小时调色板对比度不足 (\(ratio))")
+        }
+    }
+
+    func testOfficeHourlyAppliesOnlyOnAutoMode() {
+        XCTAssertTrue(ScreenHTML.content.contains("var OFFICE_HOURLY"))
+        XCTAssertTrue(ScreenHTML.content.contains("applyInlinePalette(hourly)"))
+        XCTAssertTrue(ScreenHTML.content.contains("clearInlinePalette()"))
+        XCTAssertTrue(ScreenHTML.content.contains("capHour"), "缺少 QA 参数 capHour")
+        XCTAssertTrue(ScreenHTML.content.contains("theme.indexOf('office') === 0"), "只对办公室场景叠加小时调色板")
+        XCTAssertTrue(ScreenHTML.content.contains("!manual && !qaTheme"), "手动锁定与 QA 截图不叠加小时调色板")
     }
 }
