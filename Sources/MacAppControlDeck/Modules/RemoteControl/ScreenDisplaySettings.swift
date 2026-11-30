@@ -15,6 +15,8 @@ struct ScreenDisplayConfig: Codable, Equatable {
     var petVisible: Bool = true
     /// 宠物是否随环境变化（时间 / 天气 / 下班倒计时）；关闭后只有待机走路。
     var petLive: Bool = true
+    /// 副屏页面主题：`auto` 跟随场景与天气，否则锁定 9 套主题之一。
+    var theme: String = "auto"
 
     static let `default` = ScreenDisplayConfig(size: "m",
                                                 petMode: "fixed",
@@ -26,6 +28,9 @@ struct ScreenDisplayConfig: Codable, Equatable {
     static let validSizes = ["s", "m", "l"]
     static let validPetIDs = ["cat", "dog", "robot", "capybara"]
     static let validIntervals = [30, 60, 300, 900]
+    /// `auto` + 副屏页面全部主题；与 ScreenHTML 的 data-theme 块保持同步（测试校验）。
+    static let validThemes = ["auto", "morning", "metro", "office-am", "office-pm",
+                              "rain", "snow", "mist", "dusk", "dark"]
 
     var normalized: ScreenDisplayConfig {
         var value = self
@@ -33,6 +38,7 @@ struct ScreenDisplayConfig: Codable, Equatable {
         if value.petMode != "random" { value.petMode = "fixed" }
         if !Self.validPetIDs.contains(value.petId) { value.petId = "cat" }
         if !Self.validIntervals.contains(value.petInterval) { value.petInterval = 60 }
+        if !Self.validThemes.contains(value.theme) { value.theme = "auto" }
         return value
     }
 }
@@ -49,6 +55,7 @@ final class ScreenDisplaySettings: ObservableObject {
         static let petSwitchNonce = "screen.display.petSwitchNonce"
         static let petVisible = "screen.display.pet.visible"
         static let petLive = "screen.display.pet.live"
+        static let theme = "screen.display.theme"
     }
 
     private let defaults: UserDefaults
@@ -62,6 +69,7 @@ final class ScreenDisplaySettings: ObservableObject {
     @Published var petSwitchNonce: Int { didSet { save(Key.petSwitchNonce, petSwitchNonce) } }
     @Published var petVisible: Bool { didSet { save(Key.petVisible, petVisible) } }
     @Published var petLive: Bool { didSet { save(Key.petLive, petLive) } }
+    @Published var theme: String { didSet { save(Key.theme, theme) } }
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -75,6 +83,7 @@ final class ScreenDisplaySettings: ObservableObject {
         petSwitchNonce = defaults.integer(forKey: Key.petSwitchNonce)
         petVisible = defaults.object(forKey: Key.petVisible) as? Bool ?? fallback.petVisible
         petLive = defaults.object(forKey: Key.petLive) as? Bool ?? fallback.petLive
+        theme = defaults.string(forKey: Key.theme) ?? fallback.theme
         loading = false
     }
 
@@ -86,7 +95,8 @@ final class ScreenDisplaySettings: ObservableObject {
                             keepAwake: keepAwake,
                             petSwitchNonce: petSwitchNonce,
                             petVisible: petVisible,
-                            petLive: petLive).normalized
+                            petLive: petLive,
+                            theme: theme).normalized
     }
 
     /// PC 端「立即换一只」：固定模式下直接切到下一只；随机模式下递增 nonce 让副屏换一只。

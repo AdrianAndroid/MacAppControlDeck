@@ -205,4 +205,114 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("WX_HERO_ASSETS"))
         XCTAssertFalse(ScreenHTML.content.contains("wxa-"), "自写动画样式应已移除")
     }
+
+    // MARK: - 主题体系
+
+    private func themeBlock(_ id: String, file: StaticString = #filePath, line: UInt = #line) throws -> String {
+        let selector = ":root[data-theme=\"\(id)\"], #frame[data-theme=\"\(id)\"] {"
+        guard let start = ScreenHTML.content.range(of: selector) else {
+            XCTFail("缺少主题块 \(id)", file: file, line: line)
+            return ""
+        }
+        let tail = ScreenHTML.content[start.lowerBound...]
+        guard let end = tail.range(of: "\n  }") else {
+            XCTFail("主题块 \(id) 没有结束", file: file, line: line)
+            return ""
+        }
+        return String(tail[..<end.lowerBound])
+    }
+
+    private func hexToken(_ name: String, in block: String) throws -> (Double, Double, Double) {
+        let pattern = "--" + name + ": #([0-9a-fA-F]{6})"
+        let regex = try NSRegularExpression(pattern: pattern)
+        guard let match = regex.firstMatch(in: block, range: NSRange(block.startIndex..., in: block)),
+              let range = Range(match.range(at: 1), in: block) else {
+            throw NSError(domain: "theme-token", code: 1,
+                          userInfo: [NSLocalizedDescriptionKey: "块内未找到 \(name) 的十六进制色值"])
+        }
+        let hex = String(block[range])
+        var value: UInt64 = 0
+        Scanner(string: hex).scanHexInt64(&value)
+        let r = Double((value >> 16) & 0xFF) / 255
+        let g = Double((value >> 8) & 0xFF) / 255
+        let b = Double(value & 0xFF) / 255
+        return (r, g, b)
+    }
+
+    private func luminance(_ rgb: (Double, Double, Double)) -> Double {
+        func channel(_ c: Double) -> Double { c <= 0.03928 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        return 0.2126 * channel(rgb.0) + 0.7152 * channel(rgb.1) + 0.0722 * channel(rgb.2)
+    }
+
+    private func contrast(_ a: (Double, Double, Double), _ b: (Double, Double, Double)) -> Double {
+        let la = luminance(a), lb = luminance(b)
+        return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+    }
+
+    func testScreenThemeBlocksDefineFullTokens() throws {
+        let lightFamily: Set<String> = ["morning", "light", "metro", "office-am", "office-pm", "rain", "snow", "mist"]
+        let darkFamily: Set<String> = ["dusk", "dark"]
+        let lightTokens = ["--bg:", "--bg-2:", "--ink:", "--ink-92:", "--ink-82:", "--muted:",
+                           "--ink-72:", "--ink-38:", "--chrome-bg:", "--frame-rgb:",
+                           "--ring-1:", "--ring-2:", "--card-bg:", "--card-line:", "--card-shadow:",
+                           "--wx-asset-filter:"]
+            + (1...6).map { "--tint-\($0):" }
+        let darkTokens = ["--bg:", "--bg-2:", "--ink:", "--muted:", "--ring-1:", "--ring-2:",
+                          "--card-bg:", "--card-line:", "--card-shadow:", "--wx-asset-filter:"]
+
+        for id in lightFamily.union(darkFamily) {
+            let block = try themeBlock(id)
+            let tokens = lightFamily.contains(id) ? lightTokens : darkTokens
+            for token in tokens {
+                XCTAssertTrue(block.contains(token), "主题 \(id) 缺少令牌 \(token)")
+            }
+        }
+    }
+
+    func testScreenThemeAssetFilterFollowsFamily() throws {
+        for id in ["morning", "light", "metro", "office-am", "office-pm", "rain", "snow", "mist"] {
+            let block = try themeBlock(id)
+            XCTAssertTrue(block.contains("--wx-asset-filter: none"), "浅色主题 \(id) 必须关闭图标反相")
+        }
+        for id in ["dusk", "dark"] {
+            let block = try themeBlock(id)
+            XCTAssertTrue(block.contains("--wx-asset-filter: invert(1)"), "深色主题 \(id) 必须反相为白色图标")
+        }
+    }
+
+    func testScreenThemeTextContrastMeetsAA() throws {
+        // ink 与 bg 的对比度：正文级别至少 4.5:1，防止再出现「看不见」的主题。
+        let ids = ["morning", "light", "metro", "office-am", "office-pm", "rain", "snow", "mist", "dusk", "dark"]
+        for id in ids {
+            let block = try themeBlock(id)
+            let bg = try hexToken("bg", in: block)
+            let ink = try hexToken("ink", in: block)
+            let ratio = contrast(bg, ink)
+            XCTAssertGreaterThanOrEqual(ratio, 4.5, "主题 \(id) 的 ink/bg 对比度不足 (\(ratio))")
+        }
+    }
+
+    func testScreenThemeIdsMatchSettingsSide() throws {
+        // CSS 里的 data-theme 集合必须与设置侧合法值一致（auto/light 除外）。
+        let regex = try NSRegularExpression(pattern: #":root\[data-theme="([a-z-]+)"\]"#)
+        var cssIds = Set<String>()
+        regex.enumerateMatches(in: ScreenHTML.content, range: NSRange(ScreenHTML.content.startIndex..., in: ScreenHTML.content)) { match, _, _ in
+            guard let match, let r = Range(match.range(at: 1), in: ScreenHTML.content) else { return }
+            cssIds.insert(String(ScreenHTML.content[r]))
+        }
+        let expected = Set(ScreenDisplayConfig.validThemes).subtracting(["auto"])
+        XCTAssertEqual(cssIds.subtracting(["light"]), expected, "页面主题与设置侧合法值不同步")
+    }
+
+    func testScreenThemeResolutionPriorityAndHysteresis() {
+        // 优先级：QA > 手动 > 天气(迟滞) > 场景+时段
+        XCTAssertTrue(ScreenHTML.content.contains("var qaTheme"))
+        XCTAssertTrue(ScreenHTML.content.contains("window.DECK_THEME_PREF"), "手动主题偏好通道缺失")
+        XCTAssertTrue(ScreenHTML.content.contains("pref !== 'auto'"), "auto 必须回落自动解析")
+        XCTAssertTrue(ScreenHTML.content.contains("window.DECK_WX_THEME"), "天气族主题通道缺失")
+        XCTAssertTrue(ScreenHTML.content.contains("LIGHT_FAMILY[base]"), "天气联动只允许覆盖白天族")
+        XCTAssertTrue(ScreenHTML.content.contains("wxThemeChannel.seen >= 2"), "天气族切换必须有迟滞")
+        XCTAssertTrue(ScreenHTML.content.contains("case 'office': return state.clock < 840"), "办公室主题必须按 14:00 分时段")
+        XCTAssertTrue(ScreenHTML.content.contains("theme === lastAppliedTheme"), "重复主题不应反复写 DOM")
+    }
 }

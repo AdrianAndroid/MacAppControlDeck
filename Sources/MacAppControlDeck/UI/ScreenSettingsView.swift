@@ -121,11 +121,43 @@ struct ScreenSettingsView: View {
         }
     }
 
+    // MARK: - 主题
+
+    static let themeNames: [String: String] = [
+        "auto": "跟随自动",
+        "morning": "晨光暖米",
+        "metro": "地铁冷青",
+        "office-am": "办公上午冷白",
+        "office-pm": "办公午后暖灰",
+        "rain": "雨天青灰",
+        "snow": "雪天冷白",
+        "mist": "雾天灰白",
+        "dusk": "黄昏暖灰",
+        "dark": "夜晚深灰"
+    ]
+
+    static func themeName(_ id: String) -> String {
+        themeNames[id] ?? "跟随自动"
+    }
+
     // MARK: - 外观
 
     private var appearanceCard: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 10) {
+                settingRow("页面主题") {
+                    Picker("", selection: $display.theme) {
+                        ForEach(ScreenDisplayConfig.validThemes, id: \.self) { id in
+                            Text(ScreenSettingsView.themeName(id)).tag(id)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .frame(width: 180)
+                }
+                Text("跟随自动：按时间胶囊场景换肤（晨光暖米 / 地铁冷青 / 办公上午冷白 / 午后暖灰 / 黄昏 / 夜晚），白天遇雨 / 雪 / 雾自动切冷色；选定某个主题则整页锁定。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Divider()
                 Toggle("横屏模块边框", isOn: $appearance.enabled)
                 Toggle("视口外边框（走查）", isOn: $appearance.viewportBorder)
                 HStack(spacing: 10) {

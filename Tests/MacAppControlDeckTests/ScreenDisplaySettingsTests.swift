@@ -2,6 +2,39 @@ import XCTest
 @testable import MacAppControlDeck
 
 final class ScreenDisplaySettingsTests: XCTestCase {
+    func testThemeDefaultsToAuto() {
+        let config = ScreenDisplayConfig.default
+        XCTAssertEqual(config.theme, "auto")
+        XCTAssertTrue(ScreenDisplayConfig.validThemes.contains("auto"))
+    }
+
+    func testThemeNormalizesInvalidValue() {
+        let config = ScreenDisplayConfig(size: "m", petMode: "fixed", petId: "cat",
+                                         petInterval: 60, keepAwake: true, petSwitchNonce: 0,
+                                         petVisible: true, petLive: true, theme: "neon-pink")
+        XCTAssertEqual(config.normalized.theme, "auto")
+
+        let locked = ScreenDisplayConfig(size: "m", petMode: "fixed", petId: "cat",
+                                         petInterval: 60, keepAwake: true, petSwitchNonce: 0,
+                                         petVisible: true, petLive: true, theme: "rain")
+        XCTAssertEqual(locked.normalized.theme, "rain")
+    }
+
+    func testThemePersists() {
+        let suiteName = "deck-screen-display-theme-\(UUID().uuidString)"
+        guard let defaults = UserDefaults(suiteName: suiteName) else {
+            XCTFail("无法创建测试 UserDefaults")
+            return
+        }
+        defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+        let settings = ScreenDisplaySettings(defaults: defaults)
+        XCTAssertEqual(settings.theme, "auto")
+        settings.theme = "office-pm"
+        let reloaded = ScreenDisplaySettings(defaults: defaults)
+        XCTAssertEqual(reloaded.theme, "office-pm")
+        XCTAssertEqual(settings.config.theme, "office-pm")
+    }
+
     func testDefaultConfigIsValid() {
         let config = ScreenDisplayConfig.default
         XCTAssertEqual(config.size, "m")

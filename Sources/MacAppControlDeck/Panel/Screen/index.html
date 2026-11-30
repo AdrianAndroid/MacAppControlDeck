@@ -43,32 +43,145 @@
     /* 主天气图标的 Meteocons 线稿是黑色：深色主题反相成白色，浅色主题保持黑色 */
     --wx-asset-filter: invert(1);
   }
-  /* ---- 浅色（胶囊模式白天）：只覆盖令牌，布局不动 ---- */
-  :root[data-theme="light"], #frame[data-theme="light"] {
+  /* ---- 场景细分浅色主题：只覆盖令牌，布局不动；引擎画房间的三档色调不受影响 ---- */
+  :root[data-theme="morning"], #frame[data-theme="morning"] {
     color-scheme: light;
-    --bg: #ece8e1;
-    --bg-2: #e4dfd6;
-    --ink: #1c1b19;
-    --ink-92: rgba(28, 27, 25, .92);
-    --ink-82: rgba(28, 27, 25, .82);
+    --bg: #ece8e1; --bg-2: #e4dfd6; --ink: #1c1b19;
+    --ink-92: rgba(28, 27, 25, .92); --ink-82: rgba(28, 27, 25, .82);
     --muted: #5d5850;
-    --ink-72: rgba(28, 27, 25, .72);
-    --ink-38: rgba(28, 27, 25, .38);
-    --tint-1: rgba(0, 0, 0, .035);
-    --tint-2: rgba(0, 0, 0, .05);
-    --tint-3: rgba(0, 0, 0, .07);
-    --tint-4: rgba(0, 0, 0, .09);
-    --tint-5: rgba(0, 0, 0, .10);
-    --tint-6: rgba(0, 0, 0, .12);
+    --ink-72: rgba(28, 27, 25, .72); --ink-38: rgba(28, 27, 25, .38);
+    --tint-1: rgba(0, 0, 0, .035); --tint-2: rgba(0, 0, 0, .05);
+    --tint-3: rgba(0, 0, 0, .07); --tint-4: rgba(0, 0, 0, .09);
+    --tint-5: rgba(0, 0, 0, .10); --tint-6: rgba(0, 0, 0, .12);
     --chrome-bg: rgba(250, 249, 246, .9);
     --frame-rgb: 0, 0, 0;
-    --ring-1: #f8f7f2;
-    --ring-2: #e0e2da;
+    --ring-1: #f8f7f2; --ring-2: #e0e2da;
     --card-bg: rgba(255, 255, 255, .46);
     --card-line: rgba(28, 27, 25, .055);
     --card-shadow: 0 20px 44px -30px rgba(28, 27, 25, .55);
     --wx-asset-filter: none;
   }
+  /* 旧 light 令牌保留为兜底别名：取值与 morning 一致，保证历史引用不裸奔 */
+  :root[data-theme="light"], #frame[data-theme="light"] {
+    color-scheme: light;
+    --bg: #ece8e1; --bg-2: #e4dfd6; --ink: #1c1b19;
+    --ink-92: rgba(28, 27, 25, .92); --ink-82: rgba(28, 27, 25, .82);
+    --muted: #5d5850;
+    --ink-72: rgba(28, 27, 25, .72); --ink-38: rgba(28, 27, 25, .38);
+    --tint-1: rgba(0, 0, 0, .035); --tint-2: rgba(0, 0, 0, .05);
+    --tint-3: rgba(0, 0, 0, .07); --tint-4: rgba(0, 0, 0, .09);
+    --tint-5: rgba(0, 0, 0, .10); --tint-6: rgba(0, 0, 0, .12);
+    --chrome-bg: rgba(250, 249, 246, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #f8f7f2; --ring-2: #e0e2da;
+    --card-bg: rgba(255, 255, 255, .46);
+    --card-line: rgba(28, 27, 25, .055);
+    --card-shadow: 0 20px 44px -30px rgba(28, 27, 25, .55);
+    --wx-asset-filter: none;
+  }
+  :root[data-theme="metro"], #frame[data-theme="metro"] {
+    color-scheme: light;
+    --bg: #dee5e9; --bg-2: #d2dbe0; --ink: #1b2429;
+    --ink-92: rgba(27, 36, 41, .92); --ink-82: rgba(27, 36, 41, .82);
+    --muted: #5b686f;
+    --ink-72: rgba(27, 36, 41, .72); --ink-38: rgba(27, 36, 41, .38);
+    --tint-1: rgba(0, 0, 0, .035); --tint-2: rgba(0, 0, 0, .05);
+    --tint-3: rgba(0, 0, 0, .07); --tint-4: rgba(0, 0, 0, .09);
+    --tint-5: rgba(0, 0, 0, .10); --tint-6: rgba(0, 0, 0, .12);
+    --chrome-bg: rgba(246, 249, 251, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #eef3f6; --ring-2: #d4dde2;
+    --card-bg: rgba(255, 255, 255, .48);
+    --card-line: rgba(27, 36, 41, .05);
+    --card-shadow: 0 20px 44px -30px rgba(27, 36, 41, .5);
+    --wx-asset-filter: none;
+  }
+  :root[data-theme="office-am"], #frame[data-theme="office-am"] {
+    color-scheme: light;
+    --bg: #e9ebe8; --bg-2: #dfe2dd; --ink: #202420;
+    --ink-92: rgba(32, 36, 32, .92); --ink-82: rgba(32, 36, 32, .82);
+    --muted: #5c615b;
+    --ink-72: rgba(32, 36, 32, .72); --ink-38: rgba(32, 36, 32, .38);
+    --tint-1: rgba(0, 0, 0, .035); --tint-2: rgba(0, 0, 0, .05);
+    --tint-3: rgba(0, 0, 0, .07); --tint-4: rgba(0, 0, 0, .09);
+    --tint-5: rgba(0, 0, 0, .10); --tint-6: rgba(0, 0, 0, .12);
+    --chrome-bg: rgba(249, 251, 249, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #f0f2ef; --ring-2: #dae0db;
+    --card-bg: rgba(255, 255, 255, .47);
+    --card-line: rgba(32, 36, 32, .052);
+    --card-shadow: 0 20px 44px -30px rgba(32, 36, 32, .52);
+    --wx-asset-filter: none;
+  }
+  :root[data-theme="office-pm"], #frame[data-theme="office-pm"] {
+    color-scheme: light;
+    --bg: #e7e3db; --bg-2: #ddd8ce; --ink: #241f18;
+    --ink-92: rgba(36, 31, 24, .92); --ink-82: rgba(36, 31, 24, .82);
+    --muted: #5e574c;
+    --ink-72: rgba(36, 31, 24, .72); --ink-38: rgba(36, 31, 24, .38);
+    --tint-1: rgba(0, 0, 0, .035); --tint-2: rgba(0, 0, 0, .05);
+    --tint-3: rgba(0, 0, 0, .07); --tint-4: rgba(0, 0, 0, .09);
+    --tint-5: rgba(0, 0, 0, .10); --tint-6: rgba(0, 0, 0, .12);
+    --chrome-bg: rgba(250, 248, 244, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #f1ece3; --ring-2: #ddd5c8;
+    --card-bg: rgba(255, 255, 255, .46);
+    --card-line: rgba(36, 31, 24, .055);
+    --card-shadow: 0 20px 44px -30px rgba(36, 31, 24, .55);
+    --wx-asset-filter: none;
+  }
+  :root[data-theme="rain"], #frame[data-theme="rain"] {
+    color-scheme: light;
+    --bg: #d4dade; --bg-2: #c8cfd4; --ink: #1a2024;
+    --ink-92: rgba(26, 32, 36, .92); --ink-82: rgba(26, 32, 36, .82);
+    --muted: #57636b;
+    --ink-72: rgba(26, 32, 36, .72); --ink-38: rgba(26, 32, 36, .38);
+    --tint-1: rgba(0, 0, 0, .04); --tint-2: rgba(0, 0, 0, .055);
+    --tint-3: rgba(0, 0, 0, .075); --tint-4: rgba(0, 0, 0, .095);
+    --tint-5: rgba(0, 0, 0, .105); --tint-6: rgba(0, 0, 0, .125);
+    --chrome-bg: rgba(244, 247, 249, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #e2e8eb; --ring-2: #c9d2d7;
+    --card-bg: rgba(255, 255, 255, .44);
+    --card-line: rgba(26, 32, 36, .05);
+    --card-shadow: 0 20px 44px -30px rgba(26, 32, 36, .5);
+    --wx-asset-filter: none;
+  }
+  :root[data-theme="snow"], #frame[data-theme="snow"] {
+    color-scheme: light;
+    --bg: #eef1f4; --bg-2: #e3e9ee; --ink: #1c2530;
+    --ink-92: rgba(28, 37, 48, .92); --ink-82: rgba(28, 37, 48, .82);
+    --muted: #5d6875;
+    --ink-72: rgba(28, 37, 48, .72); --ink-38: rgba(28, 37, 48, .38);
+    --tint-1: rgba(0, 0, 0, .03); --tint-2: rgba(0, 0, 0, .045);
+    --tint-3: rgba(0, 0, 0, .065); --tint-4: rgba(0, 0, 0, .085);
+    --tint-5: rgba(0, 0, 0, .095); --tint-6: rgba(0, 0, 0, .115);
+    --chrome-bg: rgba(251, 253, 254, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #f5f8fa; --ring-2: #dde5ec;
+    --card-bg: rgba(255, 255, 255, .5);
+    --card-line: rgba(28, 37, 48, .048);
+    --card-shadow: 0 20px 44px -30px rgba(28, 37, 48, .48);
+    --wx-asset-filter: none;
+  }
+  :root[data-theme="mist"], #frame[data-theme="mist"] {
+    color-scheme: light;
+    --bg: #e5e5e3; --bg-2: #dadbd8; --ink: #232322;
+    --ink-92: rgba(35, 35, 34, .92); --ink-82: rgba(35, 35, 34, .82);
+    --muted: #5f605c;
+    --ink-72: rgba(35, 35, 34, .72); --ink-38: rgba(35, 35, 34, .38);
+    --tint-1: rgba(0, 0, 0, .035); --tint-2: rgba(0, 0, 0, .05);
+    --tint-3: rgba(0, 0, 0, .07); --tint-4: rgba(0, 0, 0, .09);
+    --tint-5: rgba(0, 0, 0, .10); --tint-6: rgba(0, 0, 0, .12);
+    --chrome-bg: rgba(248, 248, 247, .9);
+    --frame-rgb: 0, 0, 0;
+    --ring-1: #efefed; --ring-2: #dcdcd9;
+    --card-bg: rgba(255, 255, 255, .46);
+    --card-line: rgba(35, 35, 34, .052);
+    --card-shadow: 0 20px 44px -30px rgba(35, 35, 34, .52);
+    --wx-asset-filter: none;
+  }
+  /* dusk / dark：深色家族，天气图标反相为白色 */
   :root[data-theme="dusk"], #frame[data-theme="dusk"] {
     --bg: #3a3739;
     --bg-2: #302d2f;
@@ -83,6 +196,7 @@
     --card-bg: rgba(255, 255, 255, .05);
     --card-line: rgba(255, 255, 255, .075);
     --card-shadow: 0 20px 44px -30px rgba(0, 0, 0, .6);
+    --wx-asset-filter: invert(1);
   }
   :root[data-theme="dark"], #frame[data-theme="dark"] {
     --bg: #2b292b;
@@ -98,6 +212,7 @@
     --card-bg: rgba(255, 255, 255, .035);
     --card-line: rgba(255, 255, 255, .06);
     --card-shadow: 0 20px 44px -30px rgba(0, 0, 0, .6);
+    --wx-asset-filter: invert(1);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body {
@@ -1118,6 +1233,8 @@
   function applyDisplay(data) {
     if (!data) { return; }
     setSize(data.size);
+    /* 手动主题偏好：auto 交给胶囊模块按场景/天气解析；非法值一律回到 auto。 */
+    window.DECK_THEME_PREF = (typeof data.theme === 'string' && data.theme) ? data.theme : 'auto';
     // 宠物卡片开关：关闭时连底部 dock 一起收起，时钟区顺势变高。
     frame.dataset.pet = data.petVisible === false ? 'off' : 'on';
     // 是否随环境变化；关闭后恒为 idle（等价于旧行为）。
@@ -2266,6 +2383,37 @@
     return wall.getUTCHours() + '时';
   }
 
+  /* ---- 天气族 → 页面主题联动（胶囊模块读取）----
+     只认雨/雷、雪、雾/霾三族；候选族需连续两次渲染一致才切换（迟滞），
+     避免雨夹雪来回改主题导致整页闪变。经 window 传递：天气模块与胶囊模块是两个 IIFE。 */
+  var wxThemeChannel = { current: null, candidate: null, seen: 0 };
+  function wxThemeOf(code) {
+    var kind = weatherKind(code);
+    if (kind === 'rain' || kind === 'thunder') { return 'rain'; }
+    if (kind === 'snow') { return 'snow'; }
+    if (kind === 'fog') { return 'mist'; }
+    return null;
+  }
+  function noteWxTheme(theme) {
+    if (theme === wxThemeChannel.current) {
+      wxThemeChannel.candidate = null;
+      wxThemeChannel.seen = 0;
+    } else if (wxThemeChannel.current == null) {
+      wxThemeChannel.current = theme;   /* 首次直接生效 */
+    } else if (theme === wxThemeChannel.candidate) {
+      wxThemeChannel.seen += 1;
+      if (wxThemeChannel.seen >= 2) {
+        wxThemeChannel.current = theme;
+        wxThemeChannel.candidate = null;
+        wxThemeChannel.seen = 0;
+      }
+    } else {
+      wxThemeChannel.candidate = theme;
+      wxThemeChannel.seen = 1;
+    }
+    window.DECK_WX_THEME = wxThemeChannel.current;
+  }
+
   function renderWeather(data) {
     if (weatherErrorTimer) { clearTimeout(weatherErrorTimer); weatherErrorTimer = null; }
     frame.dataset.weather = 'on';
@@ -2278,6 +2426,7 @@
     var rain = today.precipProbability == null ? '—' : today.precipProbability + '%';
     wxMeta.innerHTML = '<span>湿度 ' + humidity + '</span><span>降水 ' + rain + '</span>';
     renderHeroIcon(now.icon);
+    noteWxTheme(wxThemeOf(now.icon));
     petEnv.precip = today.precipProbability == null ? null : Number(today.precipProbability);
     petEnv.temp = now.temp == null ? null : Number(now.temp);
     petEvaluateBehavior();
@@ -2357,6 +2506,10 @@
 
   function clearWeather() {
     if (weatherErrorTimer) { clearTimeout(weatherErrorTimer); weatherErrorTimer = null; }
+    wxThemeChannel.current = null;
+    wxThemeChannel.candidate = null;
+    wxThemeChannel.seen = 0;
+    window.DECK_WX_THEME = null;
     frame.dataset.weather = 'off';
     wxStatus.style.display = 'none';
     wxStatus.textContent = '';
@@ -2559,9 +2712,45 @@
     drawOnce();
   }
 
+  /* ---- 页面主题：QA 参数 > 手动选择 > 天气联动 > 场景与时段 ----
+     引擎 state.theme 仍只返回 light/dusk/dark，仅供画房间色调；页面换肤在这里细分成 9 套。 */
+  var THEME_IDS = ['morning', 'metro', 'office-am', 'office-pm', 'rain', 'snow', 'mist', 'dusk', 'dark'];
+  var LIGHT_FAMILY = { morning: 1, metro: 1, 'office-am': 1, 'office-pm': 1 };
+  /* queryParam 在上一个 IIFE 里，这里自带一份极简版读 QA 参数 */
+  var qaTheme = '';
+  try {
+    var m = new RegExp('[?&]capTheme=([^&]*)').exec(location.search);
+    if (m) { qaTheme = decodeURIComponent(m[1]); }
+  } catch (e) {}
+  var lastAppliedTheme = '';
+
+  function sceneTheme() {
+    switch (state.sceneId) {
+      case 'metroAM': return 'metro';
+      case 'office': return state.clock < 840 ? 'office-am' : 'office-pm';
+      case 'metroPM': return 'dusk';
+      case 'night': return 'dark';
+      default: return 'morning';
+    }
+  }
+
+  function resolveTheme() {
+    if (qaTheme && THEME_IDS.indexOf(qaTheme) >= 0) { return qaTheme; }
+    var pref = window.DECK_THEME_PREF;
+    if (pref && pref !== 'auto' && THEME_IDS.indexOf(pref) >= 0) { return pref; }
+    var base = sceneTheme();
+    if (LIGHT_FAMILY[base]) {
+      var wx = window.DECK_WX_THEME;   /* 'rain' | 'snow' | 'mist' | null */
+      if (wx && THEME_IDS.indexOf(wx) >= 0) { return wx; }
+    }
+    return base;
+  }
+
   function applyTheme() {
     if (moduleName !== 'capsule') { return; }
-    var theme = state.theme || 'light';
+    var theme = resolveTheme();
+    if (theme === lastAppliedTheme) { return; }
+    lastAppliedTheme = theme;
     /* 令牌同时挂到 <html>：html/body 的 color 与未显式设色的元素（如大号温度）才跟着换肤 */
     document.documentElement.dataset.theme = theme;
     frameEl.dataset.theme = theme;
