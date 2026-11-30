@@ -1,6 +1,6 @@
 # MacAppControlDeck · Mac 应用快捷控制台
 
-当前版本：`0.4.2`（2026-11-26）
+当前版本：`0.4.3`（2026-11-30）
 
 在局域网内用 iPhone / iPad / Android 的浏览器遥控 Mac：点击按钮即可启动或激活对应应用，自动切换到应用窗口所在的虚拟桌面并置于前台。无云服务、无公网、无注册账号。
 
@@ -69,9 +69,9 @@
 
 | 资产 | 用途 |
 | --- | --- |
-| `MacAppControlDeck-0.4.2-universal.dmg` | 首次安装（内含安装脚本与说明） |
-| `MacAppControlDeck-0.4.2-universal-installer.zip` | 聊天软件传输用（解压后双击安装脚本） |
-| `MacAppControlDeck-0.4.2-universal.zip` | 自动升级使用的更新包（App 在压缩包根目录，不用手动下载） |
+| `MacAppControlDeck-0.4.3-universal.dmg` | 首次安装（内含安装脚本与说明） |
+| `MacAppControlDeck-0.4.3-universal-installer.zip` | 聊天软件传输用（解压后双击安装脚本） |
+| `MacAppControlDeck-0.4.3-universal.zip` | 自动升级使用的更新包（App 在压缩包根目录，不用手动下载） |
 | `appcast.xml` / `SHA256SUMS.txt` | 升级清单与校验和（`shasum -a 256 -c SHA256SUMS.txt`） |
 
 **首次安装后就不用再手动下载**：菜单栏「检查更新…」或 设置 →「通用 → 更新」会自动从 GitHub Releases 拉新版本。
@@ -537,6 +537,7 @@ Docs/archive/                    # 历史归档
 
 ## 归档
 
+- 2026-11-30 **v0.4.3 发布**（副屏时间胶囊移植：像素街景 + 玻璃透镜 + 三态主题 + 七段作息 + 高度/圆角预设；副屏统一时间源 deckClock，表盘/月历/倒计时/桌宠/胶囊/天气共用一套时钟；竖屏排版与天气卡高度自适应修复）：[发布说明](Docs/releases/v0.4.3.md) · [副屏规格](openspec/specs/remote-web-panel/spec.md)
 - 2026-11-26 **v0.4.2 发布**（按钮管理 4 列卡片网格 + 长按拖动排序 + 右键菜单；副屏桌宠/控制条自动隐藏；区域截图钉图原位；状态栏日历；桌宠快捷栏）：[发布说明](Docs/releases/v0.4.2.md) · [按钮能力规格](openspec/specs/button-panel-config/spec.md)
 - 2026-11-26 XP-Pen Deco 640 自定义手写板驱动预研（非需求，未建 OpenSpec 变更）：用户态 `IOHIDManager` 方案、三条 HID 通道、私有 12 字节报文与初始化序列、8+2 可配置按键、等比例画布限制与鼠标光标仲裁、只读映射到完整接管的分阶段路线：[预研报告](Docs/research/2026-11-26-deco640-driver-research.md) · [HID 探针](Tools/DecoProbe.swift)
 - 2026-11-26 副屏「猫追老鼠」上线后即回退：真机移动时角色边缘持续闪烁（帧条放大缺 `image-rendering: pixelated`、亚像素位移插值），整体移除、恢复单只游走；素材、帧条脚本与设计文档保留，后续另开变更修复：[实现](openspec/changes/archive/2026-11-26-add-screen-pet-cat-chase-loop/proposal.md) · [回退](openspec/changes/archive/2026-11-26-revert-screen-pet-cat-chase/proposal.md) · [能力规格](openspec/specs/remote-web-panel/spec.md)
