@@ -133,6 +133,23 @@ final class ScreenHTMLTests: XCTestCase {
         XCTAssertTrue(ScreenHTML.content.contains("#frame[data-module=\"capsule\"] .wx-hours { display: none !important; }"))
     }
 
+    func testCapsuleClockIsDerivedFromWallClock() {
+        // 胶囊时间必须每帧从 macWall()（表盘同一个来源）现算，不能再挂 sessionStorage 里的旧基准，
+        // 否则副屏被遮挡 / 睡醒后胶囊会停在错误时刻，与表盘对不上。
+        XCTAssertTrue(ScreenHTML.content.contains("var relNow = (forcedRel != null) ? forcedRel : relFromWall(wallMinutes());"))
+        XCTAssertTrue(ScreenHTML.content.contains("state.t = WDS.tAt(relNow);"))
+        XCTAssertTrue(ScreenHTML.content.contains("state.clockText = WDS.clockText(relNow)"))
+        XCTAssertFalse(ScreenHTML.content.contains("state.t = ((baseT + (Date.now() - baseAt) / DAY) % 1 + 1) % 1;"))
+        XCTAssertTrue(ScreenHTML.content.contains("var BASE_MAX_AGE = 90 * 1000;"), "旧基准必须有有效期，跨夜后丢弃")
+    }
+
+    func testClockRedrawDoesNotDependOnAnimationFrame() {
+        // rAF 在窗口被遮挡 / 页面判定隐藏时会整体停掉，表盘与胶囊都要有 1s 定时器兜底
+        XCTAssertTrue(ScreenHTML.content.contains("setInterval(function () {\n    lastClockSecond = -1;\n    drawDial(macWall());\n  }, 1000);"))
+        XCTAssertTrue(ScreenHTML.content.contains("if (now - lastTs < 800) { return; }"))
+        XCTAssertTrue(ScreenHTML.content.contains("window.addEventListener('pageshow', forceWallRefresh);"))
+    }
+
     func testPanelSupportsQRCodeAutoPairing() {
         XCTAssertTrue(PanelHTML.content.contains("autoCode"))
         XCTAssertTrue(PanelHTML.content.contains("pair"))
