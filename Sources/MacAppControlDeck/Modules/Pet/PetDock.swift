@@ -168,6 +168,8 @@ final class PetDockCenter {
     private var lastSize: PetSize = .medium
     private var lastSignature = ""
     private var lastCount = 0
+    private var builtSize: PetSize?
+    private var builtWidth: CGFloat = -1
     private var refreshTimer: Timer?
     private var buttonsCancellable: AnyCancellable?
 
@@ -190,13 +192,23 @@ final class PetDockCenter {
     }
 
     func settingsChanged() {
-        hosting?.rootView = PetDockView(size: lastSize, width: lastPetFrame.width)
+        syncRootView()
         guard petVisible else { return }
         refreshContent(force: true)
     }
 
     func statsChanged() {
-        hosting?.rootView = PetDockView(size: lastSize, width: lastPetFrame.width)
+        syncRootView()
+    }
+
+    /// 只在尺寸/宽度变化时重建 SwiftUI 根视图。
+    /// 桌宠拖动/缩放会频繁触发 updatePetFrame，无脑重建会把正在进行的点击手势打断。
+    private func syncRootView() {
+        let width = lastPetFrame.width
+        if builtSize == lastSize && abs(builtWidth - width) < 0.5 { return }
+        builtSize = lastSize
+        builtWidth = width
+        hosting?.rootView = PetDockView(size: lastSize, width: width)
     }
 
     func show(petFrame: NSRect, size: PetSize) {
@@ -294,6 +306,8 @@ final class PetDockCenter {
         panel.hidesOnDeactivate = false
         panel.isMovable = false
         let hosting = NSHostingView(rootView: PetDockView(size: lastSize, width: lastPetFrame.width))
+        builtSize = lastSize
+        builtWidth = lastPetFrame.width
         hosting.autoresizingMask = [.width, .height]
         panel.contentView = hosting
         panel.contentView?.wantsLayer = true
@@ -306,7 +320,7 @@ final class PetDockCenter {
         guard let panel else { return }
         PetDockTooltip.shared.hide()
         let metrics = PetDockMetrics(size: lastSize, width: lastPetFrame.width)
-        hosting?.rootView = PetDockView(size: lastSize, width: lastPetFrame.width)
+        syncRootView()
         lastCount = count
         let wrapped = PetDockSettings.shared.wrapRows
         let dockWidth = metrics.dockWidth(count: count, wrapped: wrapped)

@@ -107,38 +107,25 @@ struct PetDockView: View {
                             }
                         }
                     )
+                    /* 单行模式才需要横向拖动；点击由每个图标自己的 onTapGesture 负责，
+                       避免整条手势在重建/位移时把点击吞掉。 */
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 3)
+                            .onChanged { value in
+                                if !scrolling { cancelTooltip() }
+                                scrolling = true
+                                if dragStart == 0 { dragStart = offset }
+                                offset = dragStart + value.translation.width
+                            }
+                            .onEnded { _ in
+                                offset = clampedOffset(maxScroll)
+                                dragStart = 0
+                                scrolling = false
+                            }
+                    )
                 }
             }
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        guard !wrapped else { return }
-                        if abs(value.translation.width) >= 3 {
-                            if !scrolling { cancelTooltip() }
-                            scrolling = true
-                        }
-                        guard scrolling else { return }
-                        if dragStart == 0 { dragStart = offset }
-                        offset = dragStart + value.translation.width
-                    }
-                    .onEnded { value in
-                        offset = clampedOffset(maxScroll)
-                        dragStart = 0
-                        let moved = abs(value.translation.width) >= 3 || abs(value.translation.height) >= 3
-                        scrolling = false
-                        guard !moved else { return }
-                        if wrapped {
-                            activateWrapped(at: value.startLocation,
-                                            columns: columns,
-                                            spacing: spacing, tile: tile, padding: padding)
-                        } else {
-                            activateAt(localX: value.startLocation.x,
-                                       width: geo.size.width,
-                                       spacing: spacing, tile: tile, padding: padding)
-                        }
-                    }
-            )
             .background(
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
                     .fill(Color.black.opacity(0.22))
@@ -219,6 +206,7 @@ struct PetDockView: View {
             .animation(.easeOut(duration: 0.15), value: hovered)
             .opacity(isLast ? 0.45 : 1)
             .contentShape(RoundedRectangle(cornerRadius: radius))
+            .onTapGesture { activate(button) }
         return content
             .onHover { inside in
                 hoveredID = inside ? button.id : (hoveredID == button.id ? nil : hoveredID)
@@ -267,6 +255,7 @@ struct PetDockView: View {
             .scaleEffect(hovered ? 1.06 : 1)
             .animation(.easeOut(duration: 0.15), value: hovered)
             .contentShape(RoundedRectangle(cornerRadius: radius))
+            .onTapGesture { refreshRunningNow() }
             .onHover { inside in
                 hoveredID = inside ? Self.refreshID : (hoveredID == Self.refreshID ? nil : hoveredID)
                 if inside {
@@ -302,45 +291,6 @@ struct PetDockView: View {
     private func clampedOffset(_ maxScroll: CGFloat) -> CGFloat {
         guard maxScroll > 0 else { return 0 }
         return min(0, max(-maxScroll, offset))
-    }
-
-    /// 松手时按横坐标命中一格（内容坐标 = 触点 − 当前偏移），位移 <3px 视为点击。
-    private func activateAt(localX: CGFloat, width: CGFloat, spacing: CGFloat, tile: CGFloat, padding: CGFloat) {
-        let contentWidth = metrics.contentWidth(count: PetDockLayout.tileCount(appCount: apps.count,
-                                                                              hasRefresh: showsRefresh))
-        let contentX = localX - clampedOffset(max(0, contentWidth - width))
-        switch PetDockLayout.target(contentX: contentX,
-                                    padding: padding,
-                                    tile: tile,
-                                    spacing: spacing,
-                                    appCount: apps.count,
-                                    hasRefresh: showsRefresh) {
-        case .refresh:
-            refreshRunningNow()
-        case .app(let index):
-            activate(apps[index])
-        case nil:
-            break
-        }
-    }
-
-    /// 换行模式按二维坐标命中一格。
-    private func activateWrapped(at point: CGPoint, columns: Int, spacing: CGFloat, tile: CGFloat, padding: CGFloat) {
-        switch PetDockLayout.wrappedTarget(content: point,
-                                          paddingX: padding,
-                                          paddingY: metrics.paddingY,
-                                          tile: tile,
-                                          spacing: spacing,
-                                          appCount: apps.count,
-                                          hasRefresh: showsRefresh,
-                                          columns: columns) {
-        case .refresh:
-            refreshRunningNow()
-        case .app(let index):
-            activate(apps[index])
-        case nil:
-            break
-        }
     }
 
     /// 刷新格点击：立即重读运行列表，解除排序冻结，一次点击拿到最新结果。

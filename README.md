@@ -539,6 +539,7 @@ Docs/archive/                    # 历史归档
 
 ## 归档
 
+- 2026-12-01 修复桌宠快捷栏点击偶发无反应：点击改由图标自身 `onTapGesture` 处理，整条手势只保留单行横向滚动；根视图按尺寸/宽度缓存，桌宠移动不再重建打断手势：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-pet-dock-click-misses/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-11-30 时间胶囊拖动镜片预览：按住圆形镜片左右拖即可看到任意时刻的场景/主题/天色，松手立刻回到当前时间；拖动不写任何状态、不影响表盘与天气；页面 2026-11-30.15：[OpenSpec 变更](openspec/changes/archive/2026-11-30-add-capsule-lens-scrub/proposal.md) · [能力规格](openspec/specs/remote-web-panel/spec.md)
 - 2026-11-30 副屏背景改天空渐变：`--sky-1/--sky-2` 垂直天色 + `--sun-x/--sun-y/--sun-glow` 光晕，随小时从冷蓝→正午暖黄→琥珀→暮色压暗，光晕从左上低角移到右上低角；12 套命名主题各配天空色，手动/天气/夜间不叠加小时天色；页面 2026-11-30.13，截图与原型板已更新：[OpenSpec 变更](openspec/changes/archive/2026-11-30-add-screen-sky-gradient/proposal.md) · [能力规格](openspec/specs/remote-web-panel/spec.md)
 - 2026-11-30 上班时间按小时换色：自动模式在办公室场景 10–20 点每小时一套调色板（共 11 套），整点自动切换且差异明显；手动锁定/天气联动/夜间不叠加，切走时清除内联变量；新增 QA `?capHour=`，原型板与 15 段时间轴回放同步：[OpenSpec 变更](openspec/changes/archive/2026-11-30-add-office-hourly-palette/proposal.md) · [能力规格](openspec/specs/remote-web-panel/spec.md)
