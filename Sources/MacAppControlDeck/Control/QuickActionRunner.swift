@@ -18,7 +18,7 @@ final class QuickActionRunner {
                 let outcome = await activator.activate(bundleID: button.bundleID)
                 let failure: String?
                 switch outcome.status {
-                case .activated, .launched, .sent:
+                case .activated, .launched, .sent, .superseded:
                     failure = nil
                 default:
                     failure = outcome.message

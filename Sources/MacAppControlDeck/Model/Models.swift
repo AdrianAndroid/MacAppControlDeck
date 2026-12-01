@@ -150,4 +150,6 @@ enum ActivateStatus: String, Codable {
     case appNotFound = "app-not-found"
     case activationFailed = "activation-failed"
     case buttonNotFound = "button-not-found"
+    /// 被更新的一次点击取代：不报错、不改前台，静默忽略。
+    case superseded
 }

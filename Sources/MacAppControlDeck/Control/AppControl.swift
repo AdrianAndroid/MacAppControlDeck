@@ -11,7 +11,29 @@ protocol AppControlling {
     func activate(bundleID: String) async -> AppActivationOutcome
 }
 
+/// 并发激活时的「只保留最新一次」闸门：新请求把旧请求标记为过期，旧流水线在下一步检查后提前退出，
+/// 避免早先的点击在几秒后把前台又抢回去（表现为「最新点的那个没反应」）。
+final class ActivationGate {
+    private let lock = NSLock()
+    private var current = 0
+
+    func begin() -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        current += 1
+        return current
+    }
+
+    func isCurrent(_ token: Int) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return token == current
+    }
+}
+
 final class AppControl: AppControlling {
+    /// 全局共享：菜单栏、手机接口、桌宠快捷栏都走同一个闸门。
+    static let gate = ActivationGate()
     private let logURL: URL?
     private static var axPromptShown = false
     /// 记录"卡死态"的 bundleID → 时间，2 分钟内第二次点击则温和重启该应用。
@@ -33,18 +55,23 @@ final class AppControl: AppControlling {
     }
 
     func activate(bundleID: String) async -> AppActivationOutcome {
+        let token = Self.gate.begin()
         guard let appURL = bestURL(forBundleID: bundleID) else {
             log("找不到应用 \(bundleID)")
             return AppActivationOutcome(status: .appNotFound,
                                         message: "应用未找到（可能已卸载或已删除）")
         }
         guard let running = Self.runningApp(bundleID) else {
-            return await launch(appURL: appURL, bundleID: bundleID)
+            return await launch(appURL: appURL, bundleID: bundleID, token: token)
         }
-        return await activate(running: running, appURL: appURL, bundleID: bundleID)
+        return await activate(running: running, appURL: appURL, bundleID: bundleID, token: token)
     }
 
-    private func launch(appURL: URL, bundleID: String) async -> AppActivationOutcome {
+    private static func supersededOutcome() -> AppActivationOutcome {
+        AppActivationOutcome(status: .superseded, message: "已切到更新的按钮，本次点击忽略")
+    }
+
+    private func launch(appURL: URL, bundleID: String, token: Int) async -> AppActivationOutcome {
         log("启动 \(bundleID)")
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.activates = true
@@ -52,6 +79,7 @@ final class AppControl: AppControlling {
             _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)
             var running: NSRunningApplication?
             for _ in 0..<8 {
+                if !Self.gate.isCurrent(token) { return Self.supersededOutcome() }
                 running = Self.runningApp(bundleID)
                 if running != nil { break }
                 try? await Task.sleep(nanoseconds: 500_000_000)
@@ -66,7 +94,8 @@ final class AppControl: AppControlling {
                         : "已发送启动请求，未能确认运行（部分系统界面不显示为常规应用）")
             }
             try? await Task.sleep(nanoseconds: 1_000_000_000)
-            let outcome = await activate(running: running, appURL: appURL, bundleID: bundleID)
+            if !Self.gate.isCurrent(token) { return Self.supersededOutcome() }
+            let outcome = await activate(running: running, appURL: appURL, bundleID: bundleID, token: token)
             let message = outcome.status == .activated ? "已启动并切到前台" : outcome.message
             return AppActivationOutcome(status: .launched, message: message)
         } catch {
@@ -78,7 +107,8 @@ final class AppControl: AppControlling {
 
     private func activate(running: NSRunningApplication,
                           appURL: URL,
-                          bundleID: String) async -> AppActivationOutcome {
+                          bundleID: String,
+                          token: Int) async -> AppActivationOutcome {
         let policy = running.activationPolicy
         log("激活 \(bundleID) policy=\(policy.rawValue) hidden=\(running.isHidden)")
 
@@ -88,7 +118,7 @@ final class AppControl: AppControlling {
         if AXIsProcessTrusted() {
             let pressed = pressDockIcon(bundleID: bundleID, appURL: appURL)
             log("Dock 图标 AXPress -> \(pressed)")
-            if pressed, let outcome = await evaluationIfSettled(bundleID, strategy: "Dock点击", wasHidden: running.isHidden, timeout: 2.0) {
+            if pressed, let outcome = await evaluationIfSettled(bundleID, strategy: "Dock点击", wasHidden: running.isHidden, timeout: 2.0, token: token) {
                 return outcome
             }
         }
@@ -98,7 +128,7 @@ final class AppControl: AppControlling {
         if AXIsProcessTrusted() {
             let raised = await raiseWindow(pid: running.processIdentifier)
             log("AXRaise -> \(raised)")
-            if raised, let outcome = await evaluationIfSettled(bundleID, strategy: "策略零", wasHidden: running.isHidden, timeout: 1.5) {
+            if raised, let outcome = await evaluationIfSettled(bundleID, strategy: "策略零", wasHidden: running.isHidden, timeout: 1.5, token: token) {
                 return outcome
             }
         } else {
@@ -109,7 +139,7 @@ final class AppControl: AppControlling {
         let contextOK = await running.activate(from: NSRunningApplication.current)
         log("activate(from:) -> \(contextOK)")
         if let outcome = await evaluationIfSettled(bundleID, strategy: "策略一", wasHidden: running.isHidden,
-                                                   timeout: 1.5) {
+                                                   timeout: 1.5, token: token) {
             return outcome
         }
 
@@ -120,7 +150,7 @@ final class AppControl: AppControlling {
         if (try? await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)) != nil {
             log("openApplication(激活) 已调用")
             if let outcome = await evaluationIfSettled(bundleID, strategy: "策略二", wasHidden: false,
-                                                       timeout: 1.5) {
+                                                       timeout: 1.5, token: token) {
                 return outcome
             }
         } else {
@@ -159,8 +189,13 @@ final class AppControl: AppControlling {
     private func evaluationIfSettled(_ bundleID: String,
                                      strategy: String,
                                      wasHidden: Bool,
-                                     timeout: TimeInterval) async -> AppActivationOutcome? {
+                                     timeout: TimeInterval,
+                                     token: Int) async -> AppActivationOutcome? {
         let front = await waitForFront(bundleID, timeout: timeout)
+        if !Self.gate.isCurrent(token) {
+            log("判定(\(strategy)) 已被更新的点击取代，放弃本次")
+            return Self.supersededOutcome()
+        }
         log("判定(\(strategy)) 前台=\(front) 可见窗口=\(visibleWindowCount(bundleID)) 离屏窗口=\(offscreenWindowCount(bundleID))")
         guard front else { return nil }
         return AppActivationOutcome(status: .activated,
