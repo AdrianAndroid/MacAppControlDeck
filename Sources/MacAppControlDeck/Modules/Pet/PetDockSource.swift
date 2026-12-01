@@ -136,11 +136,18 @@ enum PetDockFeed {
     }
 
     static func apps(for source: PetDockSource, configured: [ButtonConfig]) -> [ButtonConfig] {
+        apps(for: source, configured: configured, running: NSWorkspace.shared.runningApplications)
+    }
+
+    /// 复用同一次 `runningApplications` 快照，避免 3 秒轮询里枚举两遍进程。
+    static func apps(for source: PetDockSource,
+                     configured: [ButtonConfig],
+                     running: [NSRunningApplication]) -> [ButtonConfig] {
         switch source {
         case .deckApps:
             return configured
         case .runningApps:
-            return assemble(running: snapshot(), configured: configured)
+            return assemble(running: running.map(PetDockRunningApp.init(application:)), configured: configured)
         }
     }
 
@@ -199,5 +206,29 @@ enum PetDockTerminator {
               let app = apps.first(where: { !$0.isTerminated && $0.bundleIdentifier == bundleID })
         else { return false }
         return force ? app.forceTerminate() : app.terminate()
+    }
+}
+
+/// 快捷栏图标缓存：NSWorkspace.icon(forFile:) 每次渲染都查 LaunchServices，
+/// 悬停重绘时开销明显；按 appPath / 符号缓存 NSImage，路径变了自然换键。
+@MainActor
+enum PetDockIconCache {
+    private static var images: [String: NSImage] = [:]
+
+    static func icon(for button: ButtonConfig, from deck: DeckState) -> NSImage {
+        let key: String
+        if button.kind == .app, !button.appPath.isEmpty {
+            key = "app:" + button.appPath
+        } else {
+            key = "\(button.kind.rawValue):\(button.builtinAction ?? button.shortcut?.symbol ?? button.id)"
+        }
+        if let hit = images[key] { return hit }
+        let image = deck.icon(for: button)
+        images[key] = image
+        return image
+    }
+
+    static func clear() {
+        images.removeAll()
     }
 }

@@ -143,9 +143,9 @@ final class PetDockStats: ObservableObject {
     }
 
     /// 最近点击的应用退出后取消标记，避免"明明关了还灰着"。
-    func clearLastClickedIfNotRunning() {
+    func clearLastClickedIfNotRunning(running: [NSRunningApplication] = NSWorkspace.shared.runningApplications) {
         guard let id = lastClickedID,
-              !NSWorkspace.shared.runningApplications.contains(where: { $0.bundleIdentifier == id })
+              !running.contains(where: { $0.bundleIdentifier == id })
         else { return }
         lastClickedID = nil
         persist()
@@ -170,7 +170,6 @@ final class PetDockCenter {
     private var lastCount = 0
     private var builtSize: PetSize?
     private var builtWidth: CGFloat = -1
-    private var refreshTimer: Timer?
     private var buttonsCancellable: AnyCancellable?
 
     private init() {
@@ -217,12 +216,10 @@ final class PetDockCenter {
         petVisible = true
         AppDockOrdering.shared.resortNow()
         refreshContent(force: true)
-        startRefreshTimer()
     }
 
     func hide() {
         petVisible = false
-        stopRefreshTimer()
         hideDock()
     }
 
@@ -231,7 +228,6 @@ final class PetDockCenter {
 
     func shutdown() {
         petVisible = false
-        stopRefreshTimer()
         hideDock()
         panel = nil
         hosting = nil
@@ -239,6 +235,7 @@ final class PetDockCenter {
     }
 
     func updatePetFrame(_ frame: NSRect, size: PetSize) {
+        if size == lastSize, frame == lastPetFrame { return }
         lastPetFrame = frame
         lastSize = size
         if visible { relayout(count: lastCount) }
@@ -276,22 +273,6 @@ final class PetDockCenter {
         panel?.orderOut(nil)
     }
 
-    /// 运行来源需要跟随应用启停；桌宠隐藏时停表，避免空转。
-    private func startRefreshTimer() {
-        stopRefreshTimer()
-        refreshTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            Task { @MainActor in
-                guard let self, self.petVisible else { return }
-                self.refreshContent(force: false)
-            }
-        }
-    }
-
-    private func stopRefreshTimer() {
-        refreshTimer?.invalidate()
-        refreshTimer = nil
-    }
-
     private func ensurePanel() {
         guard panel == nil else { return }
         let panel = NSPanel(contentRect: .zero,
@@ -327,10 +308,17 @@ final class PetDockCenter {
         let dockHeight = metrics.dockHeight(count: count, wrapped: wrapped)
         let origin = NSPoint(x: lastPetFrame.minX + (lastPetFrame.width - dockWidth) / 2,
                               y: lastPetFrame.minY - dockHeight)
-        panel.setFrame(NSRect(origin: origin,
-                              size: NSSize(width: dockWidth, height: dockHeight)),
-                       display: true)
-        panel.orderFrontRegardless()
+        let size = NSSize(width: dockWidth, height: dockHeight)
+        let target = NSRect(origin: origin, size: size)
+        if panel.frame != target {
+            PetDockTooltip.shared.hide()
+            if panel.frame.size != size {
+                panel.setFrame(target, display: true)
+            } else {
+                panel.setFrameOrigin(origin)
+            }
+        }
+        if !panel.isVisible { panel.orderFrontRegardless() }
     }
 }
 

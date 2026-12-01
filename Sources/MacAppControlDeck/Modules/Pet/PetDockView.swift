@@ -16,6 +16,8 @@ struct PetDockView: View {
     @ObservedObject private var ordering = AppDockOrdering.shared
 
     @State private var runningApps: [ButtonConfig]
+    @State private var sortedApps: [ButtonConfig] = []
+    @State private var sortedKey = ""
 
     @State private var offset: CGFloat = 0
     @State private var dragStart: CGFloat = 0
@@ -47,8 +49,18 @@ struct PetDockView: View {
         settings.source == .runningApps ? runningApps : deck.appButtons
     }
 
+    /// 排序结果缓存：悬停 / 动画引起的重绘不再重新算权重。
+    private var appsKey: String {
+        settings.source.rawValue + "|\(ordering.revision)|" + sourceApps.map(\.id).joined(separator: ",")
+    }
+
     private var apps: [ButtonConfig] {
-        ordering.orderedApps(from: sourceApps)
+        sortedKey == appsKey ? sortedApps : ordering.orderedApps(from: sourceApps)
+    }
+
+    private func rebuildSortedApps() {
+        sortedApps = ordering.orderedApps(from: sourceApps)
+        sortedKey = appsKey
     }
 
     var body: some View {
@@ -134,14 +146,24 @@ struct PetDockView: View {
             )
             .onAppear {
                 refreshRunning()
+                rebuildSortedApps()
                 stats.clearLastClickedIfNotRunning()
             }
             .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
-                refreshRunning()
-                stats.clearLastClickedIfNotRunning()
+                // 3 秒兜底：一次进程枚举同时喂给运行列表与「最近点击」清理
+                let running = NSWorkspace.shared.runningApplications
+                refreshRunning(running: running)
+                stats.clearLastClickedIfNotRunning(running: running)
             }
             .onReceive(deck.$buttons) { _ in
                 refreshRunning()
+                rebuildSortedApps()
+            }
+            .onReceive(ordering.$revision) { _ in
+                rebuildSortedApps()
+            }
+            .onReceive(settings.$source) { _ in
+                rebuildSortedApps()
             }
             .onReceive(NSWorkspace.shared.notificationCenter.publisher(
                 for: NSWorkspace.didTerminateApplicationNotification)) { _ in
@@ -184,7 +206,7 @@ struct PetDockView: View {
         let radius = tile * 0.24
         let hovered = hoveredID == button.id
         let content = ZStack(alignment: .bottomTrailing) {
-                Image(nsImage: deck.icon(for: button))
+                Image(nsImage: PetDockIconCache.icon(for: button, from: deck))
                     .resizable()
                     .interpolation(.high)
                     .frame(width: tile, height: tile)
@@ -308,12 +330,14 @@ struct PetDockView: View {
         refreshRunning()
     }
 
-    private func refreshRunning(force: Bool = false) {
-        runningBundleIDs = Set(NSWorkspace.shared.runningApplications.compactMap { $0.bundleIdentifier })
+    private func refreshRunning(force: Bool = false,
+                                running: [NSRunningApplication] = NSWorkspace.shared.runningApplications) {
+        runningBundleIDs = Set(running.compactMap { $0.bundleIdentifier })
         guard settings.source == .runningApps else { return }
-        let latest = PetDockFeed.apps(for: .runningApps, configured: deck.appButtons)
+        let latest = PetDockFeed.apps(for: .runningApps, configured: deck.appButtons, running: running)
         guard force || latest.map(\.id) != runningApps.map(\.id) else { return }
         runningApps = latest
+        rebuildSortedApps()
         PetDockCenter.shared.dockContentChanged()
     }
 }
