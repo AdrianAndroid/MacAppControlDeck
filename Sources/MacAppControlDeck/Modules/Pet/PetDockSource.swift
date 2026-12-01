@@ -232,3 +232,26 @@ enum PetDockIconCache {
         images.removeAll()
     }
 }
+
+/// 快捷栏落点：贴在桌宠下方；下方放不下时翻到桌宠上方，并夹在屏幕可见区内。
+/// 屏幕边缘留 4pt 内缩，避免窗口贴边后最外一格点不到。
+enum PetDockPlacement {
+    static let margin: CGFloat = 4
+
+    static func origin(petFrame: NSRect,
+                       dockSize: NSSize,
+                       visibleFrame: NSRect,
+                       margin: CGFloat = PetDockPlacement.margin) -> NSPoint {
+        let minX = visibleFrame.minX + margin
+        let maxX = visibleFrame.maxX - dockSize.width - margin
+        var x = petFrame.midX - dockSize.width / 2
+        x = maxX < minX ? visibleFrame.midX - dockSize.width / 2 : min(maxX, max(minX, x))
+
+        let minY = visibleFrame.minY + margin
+        let maxY = visibleFrame.maxY - dockSize.height - margin
+        var y = petFrame.minY - dockSize.height
+        if y < minY { y = petFrame.maxY }
+        y = maxY < minY ? minY : min(maxY, max(minY, y))
+        return NSPoint(x: x, y: y)
+    }
+}

@@ -128,4 +128,50 @@ final class PetDockLayoutTests: XCTestCase {
         settings.wrapRows = false
         XCTAssertFalse(PetDockSettings(defaults: defaults, notifiesCenter: false).wrapRows)
     }
+
+    // MARK: - 屏幕边缘落点
+
+    private var screen: NSRect { NSRect(x: 0, y: 0, width: 1440, height: 900) }
+
+    func testDockSitsBelowPetWhenRoom() {
+        let pet = NSRect(x: 600, y: 500, width: 400, height: 300)
+        let origin = PetDockPlacement.origin(petFrame: pet,
+                                             dockSize: NSSize(width: 300, height: 80),
+                                             visibleFrame: screen)
+        XCTAssertEqual(origin.y, 500 - 80, accuracy: 0.5)
+        XCTAssertEqual(origin.x, 650, accuracy: 0.5)
+    }
+
+    func testDockFlipsAboveWhenBottomEdge() {
+        let pet = NSRect(x: 600, y: 10, width: 400, height: 300)
+        let origin = PetDockPlacement.origin(petFrame: pet,
+                                             dockSize: NSSize(width: 300, height: 80),
+                                             visibleFrame: screen)
+        XCTAssertEqual(origin.y, 310, accuracy: 0.5, "下方放不下时贴到桌宠上方")
+        XCTAssertGreaterThanOrEqual(origin.y, screen.minY + PetDockPlacement.margin)
+    }
+
+    func testDockClampsInsideScreenEdges() {
+        let petRight = NSRect(x: 1300, y: 500, width: 140, height: 200)
+        let right = PetDockPlacement.origin(petFrame: petRight,
+                                            dockSize: NSSize(width: 300, height: 80),
+                                            visibleFrame: screen)
+        XCTAssertLessThanOrEqual(right.x + 300, screen.maxX - PetDockPlacement.margin + 0.5,
+                                 "右边不能贴死屏幕")
+
+        let petLeft = NSRect(x: -20, y: 500, width: 140, height: 200)
+        let left = PetDockPlacement.origin(petFrame: petLeft,
+                                           dockSize: NSSize(width: 300, height: 80),
+                                           visibleFrame: screen)
+        XCTAssertGreaterThanOrEqual(left.x, screen.minX + PetDockPlacement.margin - 0.5,
+                                    "左边要留内缩，最外一格才点得到")
+    }
+
+    func testDockNeverLeavesScreenAtBottom() {
+        let pet = NSRect(x: 600, y: -50, width: 400, height: 300)
+        let origin = PetDockPlacement.origin(petFrame: pet,
+                                             dockSize: NSSize(width: 300, height: 80),
+                                             visibleFrame: screen)
+        XCTAssertGreaterThanOrEqual(origin.y, screen.minY + PetDockPlacement.margin - 0.5)
+    }
 }

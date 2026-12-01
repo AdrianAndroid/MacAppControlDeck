@@ -539,6 +539,7 @@ Docs/archive/                    # 历史归档
 
 ## 归档
 
+- 2026-12-01 修复快捷栏贴屏幕边点不到：落点先放下方，放不下翻到桌宠上方，并夹进屏幕 visibleFrame、四边留 4pt；贴边最外一格恢复可点：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-pet-dock-edge-placement/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-12-01 桌宠快捷栏性能优化：去掉重复的 3 秒 Timer（进程枚举 3 次/轮 → 1 次）、排序结果按 revision 缓存（悬停不再重排）、图标按路径缓存、桌宠移动只更新窗口位置；点击与右键行为不变：[OpenSpec 变更](openspec/changes/archive/2026-12-01-optimize-pet-dock-render/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-12-01 修复桌宠快捷栏点击偶发无反应：点击改由图标自身 `onTapGesture` 处理，整条手势只保留单行横向滚动；根视图按尺寸/宽度缓存，桌宠移动不再重建打断手势：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-pet-dock-click-misses/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-11-30 时间胶囊拖动镜片预览：按住圆形镜片左右拖即可看到任意时刻的场景/主题/天色，松手立刻回到当前时间；拖动不写任何状态、不影响表盘与天气；页面 2026-11-30.15：[OpenSpec 变更](openspec/changes/archive/2026-11-30-add-capsule-lens-scrub/proposal.md) · [能力规格](openspec/specs/remote-web-panel/spec.md)

@@ -306,9 +306,11 @@ final class PetDockCenter {
         let wrapped = PetDockSettings.shared.wrapRows
         let dockWidth = metrics.dockWidth(count: count, wrapped: wrapped)
         let dockHeight = metrics.dockHeight(count: count, wrapped: wrapped)
-        let origin = NSPoint(x: lastPetFrame.minX + (lastPetFrame.width - dockWidth) / 2,
-                              y: lastPetFrame.minY - dockHeight)
         let size = NSSize(width: dockWidth, height: dockHeight)
+        let visible = NSScreen.screens.first { $0.frame.contains(NSPoint(x: lastPetFrame.midX,
+                                                                        y: lastPetFrame.midY)) }?
+            .visibleFrame ?? NSScreen.main?.visibleFrame ?? NSRect(origin: .zero, size: NSSize(width: 1920, height: 1080))
+        let origin = PetDockPlacement.origin(petFrame: lastPetFrame, dockSize: size, visibleFrame: visible)
         let target = NSRect(origin: origin, size: size)
         if panel.frame != target {
             PetDockTooltip.shared.hide()
