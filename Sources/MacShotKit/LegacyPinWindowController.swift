@@ -9,6 +9,12 @@ import UniformTypeIdentifiers
     static let shared = LegacyPinWindowController()
 
     private var pins: [NSPanel] = []
+
+    /// 当前钉图数量；重复钉图回归用。
+    var pinCount: Int { pins.count }
+
+    /// 最近一张钉图窗口；拖拽 / 尺寸回归用。
+    var lastPinWindowForTesting: NSPanel? { pins.last }
     private var escMonitor: Any?
     private var localEscMonitor: Any?
 
@@ -90,7 +96,21 @@ import UniformTypeIdentifiers
                                     visible.maxY - displaySize.height - 20))
         window.setFrameOrigin(origin)
         window.orderFrontRegardless()
+        /* 已有钉图时再钉：把新窗口抬到最上，避免被判成「点了没反应」。 */
+        window.level = .floating
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
         pins.append(window)
+        updateEscMonitor()
+    }
+
+    /// 供测试与模块重置使用：关闭全部钉图。
+    func closeAll() {
+        for pin in pins {
+            pin.orderOut(nil)
+            pin.close()
+        }
+        pins.removeAll()
         updateEscMonitor()
     }
 
@@ -262,13 +282,43 @@ final class PinHostingView: NSHostingView<PinImageView> {
     var onSaveAs: (() -> Void)?
     var onClose: (() -> Void)?
 
+    private var dragAnchor: (mouse: NSPoint, origin: NSPoint)?
+
     override var acceptsFirstResponder: Bool { true }
+
+    /// 右上角是「编辑 / 关闭 / 缩放百分比」按钮区，那里按下不拖窗口，交给 SwiftUI 处理。
+    private func isControlArea(_ point: NSPoint) -> Bool {
+        point.x >= bounds.maxX - 96 && point.y >= bounds.maxY - 92
+    }
 
     override func mouseDown(with event: NSEvent) {
         // 点击钉图后让它成为 key window，Esc / ⌘Q 才会送到这里。
         window?.makeKey()
         window?.makeFirstResponder(self)
-        super.mouseDown(with: event)
+        let local = convert(event.locationInWindow, from: nil)
+        if isControlArea(local) {
+            dragAnchor = nil
+            super.mouseDown(with: event)
+            return
+        }
+        if let window {
+            dragAnchor = (event.locationInWindow, window.frame.origin)
+        }
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let anchor = dragAnchor, let window else {
+            super.mouseDragged(with: event)
+            return
+        }
+        let dx = event.locationInWindow.x - anchor.mouse.x
+        let dy = event.locationInWindow.y - anchor.mouse.y
+        window.setFrameOrigin(NSPoint(x: anchor.origin.x + dx, y: anchor.origin.y + dy))
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        dragAnchor = nil
+        super.mouseUp(with: event)
     }
 
     override func cancelOperation(_ sender: Any?) {

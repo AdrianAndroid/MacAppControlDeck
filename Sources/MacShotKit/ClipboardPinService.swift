@@ -7,6 +7,13 @@ import AppKit
     private static let padding = NSEdgeInsets(top: 22, left: 24, bottom: 22, right: 24)
     private static let plainFont = NSFont.monospacedSystemFont(ofSize: 18, weight: .regular)
 
+    /// 当前钉图数量 / 最近一张窗口 / 全部关闭：测试与模块重置用。
+    public static var pinCount: Int { LegacyPinWindowController.shared.pinCount }
+    public static var lastPinWindow: NSWindow? { LegacyPinWindowController.shared.lastPinWindowForTesting }
+    public static func closeAllPins() { LegacyPinWindowController.shared.closeAll() }
+    /// 直接钉一张图（跳过剪贴板），供回归测试使用。
+    public static func pinForTesting(_ image: CGImage) { LegacyPinWindowController.shared.pin(image) }
+
     @discardableResult
     public static func pinClipboard() -> Bool {
         let pasteboard = NSPasteboard.general
