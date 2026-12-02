@@ -539,6 +539,7 @@ Docs/archive/                    # 历史归档
 
 ## 归档
 
+- 2026-12-01 修复钉图拖动哆嗦与关闭按钮不生效：拖动锚点改用屏幕坐标（避免自激抖动）、关掉系统 background drag、控件区按 `isFlipped` 命中右上角：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-pin-drag-jitter-and-close/proposal.md) · [能力规格](openspec/specs/capture-overlay-parity/spec.md)
 - 2026-12-01 修复钉剪贴板弹窗拖不动 / 再次钉不住：钉图改由 hosting view 手动拖动（右上角按钮区除外），新钉的窗口显式抬到最上层；新增 PinRepeatTests：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-pin-clipboard-drag-and-repeat/proposal.md) · [能力规格](openspec/specs/capture-overlay-parity/spec.md)
 - 2026-12-01 连点多个按钮时最新一次优先：新增激活令牌，新点击让旧流水线在下一个检查点退出并返回 `superseded`，不再把前台抢回去；单次点击行为不变：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-activation-latest-click-wins/proposal.md) · [能力规格](openspec/specs/app-control/spec.md)
 - 2026-12-01 修复快捷栏贴屏幕边点不到：落点先放下方，放不下翻到桌宠上方，并夹进屏幕 visibleFrame、四边留 4pt；贴边最外一格恢复可点：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-pet-dock-edge-placement/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)

@@ -38,7 +38,8 @@ import UniformTypeIdentifiers
         window.becomesKeyOnlyIfNeeded = true
         window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         window.isReleasedWhenClosed = false
-        window.isMovableByWindowBackground = true
+        /* 拖动由 PinHostingView 手动处理；系统 background drag 会和它同时改坐标，导致哆嗦。 */
+        window.isMovableByWindowBackground = false
 
         let zoom = PinZoomModel(baseSize: displaySize)
         let view = PinImageView(
@@ -282,13 +283,22 @@ final class PinHostingView: NSHostingView<PinImageView> {
     var onSaveAs: (() -> Void)?
     var onClose: (() -> Void)?
 
-    private var dragAnchor: (mouse: NSPoint, origin: NSPoint)?
+    /// 屏幕坐标锚点：拖窗口时 `locationInWindow` 会随窗口移动而变，用它算增量会自激抖动。
+    private var dragAnchor: (screen: NSPoint, origin: NSPoint)?
 
     override var acceptsFirstResponder: Bool { true }
 
     /// 右上角是「编辑 / 关闭 / 缩放百分比」按钮区，那里按下不拖窗口，交给 SwiftUI 处理。
+    /// 注意 `NSHostingView` 可能是 flipped，y 轴方向要按 `isFlipped` 判断。
     private func isControlArea(_ point: NSPoint) -> Bool {
-        point.x >= bounds.maxX - 96 && point.y >= bounds.maxY - 92
+        let inX = point.x >= bounds.maxX - 96
+        let inY: Bool
+        if isFlipped {
+            inY = point.y <= bounds.minY + 92
+        } else {
+            inY = point.y >= bounds.maxY - 92
+        }
+        return inX && inY
     }
 
     override func mouseDown(with event: NSEvent) {
@@ -302,7 +312,7 @@ final class PinHostingView: NSHostingView<PinImageView> {
             return
         }
         if let window {
-            dragAnchor = (event.locationInWindow, window.frame.origin)
+            dragAnchor = (NSEvent.mouseLocation, window.frame.origin)
         }
     }
 
@@ -311,8 +321,9 @@ final class PinHostingView: NSHostingView<PinImageView> {
             super.mouseDragged(with: event)
             return
         }
-        let dx = event.locationInWindow.x - anchor.mouse.x
-        let dy = event.locationInWindow.y - anchor.mouse.y
+        let now = NSEvent.mouseLocation
+        let dx = now.x - anchor.screen.x
+        let dy = now.y - anchor.screen.y
         window.setFrameOrigin(NSPoint(x: anchor.origin.x + dx, y: anchor.origin.y + dy))
     }
 
