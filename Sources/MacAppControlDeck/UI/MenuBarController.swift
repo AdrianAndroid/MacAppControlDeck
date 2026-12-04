@@ -27,6 +27,35 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         rebuild()
         item.menu = menu
         statusItem = item
+        installMainMenu()
+    }
+
+    /// 菜单栏应用改用 AppKit 主入口后，系统不再提供默认应用菜单。
+    /// 这里保留最常用的三项，保证设置窗口聚焦时 ⌘, 与 ⌘Q 仍可用。
+    private func installMainMenu() {
+        let mainMenu = NSMenu()
+        let appMenuItem = NSMenuItem()
+        mainMenu.addItem(appMenuItem)
+
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "关于 Mac 应用快捷控制台",
+                        action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
+                        keyEquivalent: "")
+        appMenu.addItem(.separator())
+        let settingsItem = NSMenuItem(title: "设置…",
+                                      action: #selector(openSettingsFromMenu),
+                                      keyEquivalent: ",")
+        settingsItem.target = self
+        appMenu.addItem(settingsItem)
+        appMenu.addItem(.separator())
+        let quitItem = NSMenuItem(title: "退出 Mac 应用快捷控制台",
+                                  action: #selector(quit),
+                                  keyEquivalent: "q")
+        quitItem.target = self
+        appMenu.addItem(quitItem)
+        appMenuItem.submenu = appMenu
+
+        NSApp.mainMenu = mainMenu
     }
 
     // MARK: - 菜单构建

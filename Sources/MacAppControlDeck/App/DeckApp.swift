@@ -1,17 +1,4 @@
-import SwiftUI
-
-@main
-struct DeckApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-
-    var body: some Scene {
-        // 设置窗口由 MenuBarController 自己管理（菜单栏应用没有主窗口）。
-        // 这里保留一个 Settings 场景，用于 ⌘, 等系统默认行为。
-        Settings {
-            SettingsView()
-        }
-    }
-}
+import AppKit
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var pendingSettingsTab: SettingsTab?
