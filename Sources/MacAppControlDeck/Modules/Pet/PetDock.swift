@@ -170,6 +170,14 @@ final class PetDockCenter {
     private var lastCount = 0
     private var builtSize: PetSize?
     private var builtWidth: CGFloat = -1
+    private var builtDockOnly = false
+    private var dockOnly = false
+    private var dockOnlyWidth: CGFloat = 420
+    private var dragOrigin: NSPoint?
+    private var dragScreenID: String?
+
+    /// 仅快捷栏模式顶部给四向手柄留的高度（22 手柄 + 6 间距）。
+    static let handleHeight: CGFloat = 28
     private var buttonsCancellable: AnyCancellable?
 
     private init() {
@@ -203,11 +211,12 @@ final class PetDockCenter {
     /// 只在尺寸/宽度变化时重建 SwiftUI 根视图。
     /// 桌宠拖动/缩放会频繁触发 updatePetFrame，无脑重建会把正在进行的点击手势打断。
     private func syncRootView() {
-        let width = lastPetFrame.width
-        if builtSize == lastSize && abs(builtWidth - width) < 0.5 { return }
+        let width = dockOnly ? dockOnlyWidth : lastPetFrame.width
+        if builtSize == lastSize, abs(builtWidth - width) < 0.5, builtDockOnly == dockOnly { return }
         builtSize = lastSize
         builtWidth = width
-        hosting?.rootView = PetDockView(size: lastSize, width: width)
+        builtDockOnly = dockOnly
+        hosting?.rootView = PetDockView(size: lastSize, width: width, dockOnly: dockOnly)
     }
 
     func show(petFrame: NSRect, size: PetSize) {
@@ -221,6 +230,78 @@ final class PetDockCenter {
     func hide() {
         petVisible = false
         hideDock()
+        hideDockOnly()
+    }
+
+    // MARK: - 仅快捷栏模式
+
+    var isDockOnlyVisible: Bool { dockOnly && visible }
+
+    /// 进入仅快捷栏模式：隐藏桌宠但保留/创建快捷栏，栏宽沿用传入的桌宠窗口宽度。
+    func enterDockOnly(width: CGFloat) {
+        dockOnly = true
+        petVisible = true
+        dockOnlyWidth = max(240, width > 0 ? width : 420)
+        dragOrigin = nil
+        AppDockOrdering.shared.resortNow()
+        refreshContent(force: true)
+    }
+
+    func exitDockOnly() {
+        guard dockOnly else { return }
+        dockOnly = false
+        dragOrigin = nil
+        builtDockOnly = !dockOnly     // 强制下帧按桌宠宽度重建
+        hideDockOnly()
+        petVisible = false
+    }
+
+    /// 手柄拖动：直接改窗口位置（屏幕坐标增量由 SwiftUI 传入）。
+    func moveDock(by translation: CGSize) {
+        guard dockOnly, let panel else { return }
+        if dragOrigin == nil {
+            dragOrigin = panel.frame.origin
+            dragScreenID = currentDockScreenID(for: panel.frame)
+        }
+        guard let origin = dragOrigin else { return }
+        let visible = dockOnlyVisibleFrame()
+        let target = PetDockPlacement.clampOrigin(NSPoint(x: origin.x + translation.width,
+                                                         y: origin.y + translation.height),
+                                                  dockSize: panel.frame.size,
+                                                  visibleFrame: visible)
+        panel.setFrameOrigin(target)
+    }
+
+    func endDockDrag() {
+        defer { dragOrigin = nil }
+        guard dockOnly, let panel else { return }
+        let visible = dockOnlyVisibleFrame()
+        guard visible.width > 0, visible.height > 0 else { return }
+        let anchor = CGPoint(x: (panel.frame.minX - visible.minX) / visible.width,
+                             y: (panel.frame.minY - visible.minY) / visible.height)
+        PetSettings.shared.saveDockAnchor(anchor, for: dragScreenID ?? dockScreenID())
+    }
+
+    func hideDockOnly() {
+        guard dockOnly else { return }
+        visible = false
+        PetDockTooltip.shared.hide()
+        panel?.orderOut(nil)
+    }
+
+    private func dockScreenID() -> String {
+        PetGeometry.screenID(for: NSScreen.main ?? NSScreen.screens.first ?? NSScreen.screens[0])
+    }
+
+    private func currentDockScreenID(for frame: NSRect) -> String {
+        let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: frame.midX, y: frame.midY)) }
+            ?? NSScreen.main
+        return screen.map { PetGeometry.screenID(for: $0) } ?? dockScreenID()
+    }
+
+    private func dockOnlyVisibleFrame() -> NSRect {
+        (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+            ?? NSRect(origin: .zero, size: NSSize(width: 1920, height: 1080))
     }
 
     /// 悬停提示需要知道快捷栏当前在屏幕上的位置与可滚动偏移。
@@ -298,6 +379,7 @@ final class PetDockCenter {
     }
 
     private func relayout(count: Int) {
+        if dockOnly { relayoutDockOnly(count: count); return }
         guard let panel else { return }
         PetDockTooltip.shared.hide()
         let metrics = PetDockMetrics(size: lastSize, width: lastPetFrame.width)
@@ -314,6 +396,40 @@ final class PetDockCenter {
         let target = NSRect(origin: origin, size: size)
         if panel.frame != target {
             PetDockTooltip.shared.hide()
+            if panel.frame.size != size {
+                panel.setFrame(target, display: true)
+            } else {
+                panel.setFrameOrigin(origin)
+            }
+        }
+        if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    private func relayoutDockOnly(count: Int) {
+        guard let panel else { return }
+        PetDockTooltip.shared.hide()
+        let metrics = PetDockMetrics(size: lastSize, width: dockOnlyWidth)
+        syncRootView()
+        lastCount = count
+        let wrapped = PetDockSettings.shared.wrapRows
+        let width = metrics.dockWidth(count: count, wrapped: wrapped)
+        let contentHeight = metrics.dockHeight(count: count, wrapped: wrapped)
+        let size = NSSize(width: width, height: contentHeight + Self.handleHeight)
+        let visible = dockOnlyVisibleFrame()
+
+        let origin: NSPoint
+        if let saved = PetSettings.shared.savedDockAnchor(for: dockScreenID()), visible.width > 0 {
+            origin = PetDockPlacement.clampOrigin(
+                NSPoint(x: visible.minX + saved.x * visible.width,
+                        y: visible.minY + saved.y * visible.height),
+                dockSize: size,
+                visibleFrame: visible)
+        } else {
+            origin = PetDockPlacement.defaultDockOnlyOrigin(dockSize: size, visibleFrame: visible)
+        }
+
+        let target = NSRect(origin: origin, size: size)
+        if panel.frame != target {
             if panel.frame.size != size {
                 panel.setFrame(target, display: true)
             } else {

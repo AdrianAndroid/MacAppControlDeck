@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// 菜单栏长期持有的轻量代理。隐藏桌宠后释放整条 runtime。
@@ -9,6 +10,16 @@ final class PetModule: FeatureModule {
     static let runtimeDidChange = Notification.Name("PetModule.runtimeDidChange")
 
     private var runtime: PetRuntime?
+    private var modeCancellable: AnyCancellable?
+
+    private init() {
+        /* 设置里切换「仅快捷栏」立即生效。 */
+        modeCancellable = PetSettings.shared.$dockOnly
+            .receive(on: RunLoop.main)
+            .sink { [weak self] enabled in
+                self?.applyDockOnly(enabled)
+            }
+    }
 
     var id: String { Self.id }
     var title: String { "桌面宠物" }
@@ -20,6 +31,11 @@ final class PetModule: FeatureModule {
 
     func start() {
         let settings = PetSettings.shared
+        if settings.dockOnly {
+            settings.firstRunDone = true
+            PetDockCenter.shared.enterDockOnly(width: dockWidthForCurrentSetting())
+            return
+        }
         if settings.visible || !settings.firstRunDone {
             let runtime = ensureRuntime()
             runtime.start()
@@ -37,12 +53,24 @@ final class PetModule: FeatureModule {
     }
 
     func open() {
+        if PetSettings.shared.dockOnly {
+            PetDockCenter.shared.enterDockOnly(width: dockWidthForCurrentSetting())
+            return
+        }
         let runtime = ensureRuntime()
         runtime.start()
         runtime.show()
     }
 
     func toggle() {
+        if PetSettings.shared.dockOnly {
+            if PetDockCenter.shared.isDockOnlyVisible {
+                hide()
+            } else {
+                PetDockCenter.shared.enterDockOnly(width: dockWidthForCurrentSetting())
+            }
+            return
+        }
         if let runtime, runtime.isOpen {
             runtime.hide()
         } else {
@@ -51,7 +79,37 @@ final class PetModule: FeatureModule {
     }
 
     func hide() {
+        if PetSettings.shared.dockOnly {
+            PetDockCenter.shared.hideDockOnly()
+            return
+        }
         runtime?.hide()
+    }
+
+    /// 仅快捷栏模式的栏宽：沿用当前皮肤与尺寸对应的桌宠窗口宽度。
+    private func dockWidthForCurrentSetting() -> CGFloat {
+        let settings = PetSettings.shared
+        let bongo = settings.kind == .bongoCat && settings.live2DMode
+            && PetLive2DBridge.isBongoModel(settings.live2dModel)
+        return PetGeometry.windowSize(for: settings.size,
+                                      bongoCat: bongo,
+                                      keyCat: settings.kind == .keyCat).width
+    }
+
+    private func applyDockOnly(_ enabled: Bool) {
+        if enabled {
+            guard !PetDockCenter.shared.isDockOnlyVisible else { return }
+            if let runtime, runtime.isOpen { runtime.hide() }
+            releaseRuntime()
+            PetDockCenter.shared.enterDockOnly(width: dockWidthForCurrentSetting())
+        } else {
+            PetDockCenter.shared.exitDockOnly()
+            if PetSettings.shared.visible {
+                let runtime = ensureRuntime()
+                runtime.start()
+                runtime.show()
+            }
+        }
     }
 
     func menuItems() -> [NSMenuItem] {
@@ -68,6 +126,10 @@ final class PetModule: FeatureModule {
         if let runtime, runtime.isOpen {
             submenu.addItem(item("隐藏桌宠", #selector(hideFromMenu), "eye.slash", id: "pet.hide"))
         }
+        let dockOnlyItem = item("仅显示快捷栏", #selector(toggleDockOnlyFromMenu),
+                                 "rectangle.grid.2x2", id: "pet.dockOnly")
+        dockOnlyItem.state = PetSettings.shared.dockOnly ? .on : .off
+        submenu.addItem(dockOnlyItem)
         submenu.addItem(.separator())
 
         let paused = item(PetSettings.shared.paused ? "继续互动" : "暂停互动",
@@ -148,6 +210,10 @@ final class PetModule: FeatureModule {
         hide()
     }
 
+    @objc private func toggleDockOnlyFromMenu() {
+        PetSettings.shared.dockOnly.toggle()
+    }
+
     @objc private func togglePause() {
         PetSettings.shared.paused.toggle()
     }
@@ -167,6 +233,10 @@ final class PetModule: FeatureModule {
 
     @objc func resetPosition() {
         PetSettings.shared.resetPosition()
+        if PetSettings.shared.dockOnly {
+            PetDockCenter.shared.enterDockOnly(width: dockWidthForCurrentSetting())
+            return
+        }
         if let runtime, runtime.isOpen {
             runtime.resetPosition()
         }

@@ -43,12 +43,23 @@ final class PetSettings: ObservableObject {
         static let live2dModel = "pet.live2d.model"
         static let live2dTint = "pet.live2d.tint"
         static let positionPrefix = "pet.position."
+        static let dockOnly = "pet.dockOnly"
+        static let dockOnlyWidth = "pet.dockOnly.width"
+        static let dockAnchorPrefix = "pet.dockOnly.anchor."
     }
 
     private let defaults: UserDefaults
 
     @Published var kind: PetKind {
         didSet { defaults.set(kind.rawValue, forKey: Key.kind) }
+    }
+    /// 只保留底部应用快捷栏：不显示桌宠窗口，快捷栏左上角给一个四向拖动手柄。
+    @Published var dockOnly: Bool {
+        didSet { defaults.set(dockOnly, forKey: Key.dockOnly) }
+    }
+    /// 进入仅快捷栏模式时记下的栏宽（沿用当时桌宠窗口宽度）。
+    @Published var dockOnlyWidth: Double {
+        didSet { defaults.set(dockOnlyWidth, forKey: Key.dockOnlyWidth) }
     }
     @Published var visible: Bool {
         didSet { defaults.set(visible, forKey: Key.visible) }
@@ -109,6 +120,8 @@ final class PetSettings: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         kind = PetKind(rawValue: defaults.string(forKey: Key.kind) ?? "") ?? .bongoCat
+        dockOnly = defaults.bool(forKey: Key.dockOnly)
+        dockOnlyWidth = defaults.double(forKey: Key.dockOnlyWidth)
         visible = defaults.object(forKey: Key.visible) as? Bool ?? false
         skinID = defaults.string(forKey: Key.skin) ?? PetSkinCatalog.defaultID
         size = PetSize(rawValue: defaults.string(forKey: Key.size) ?? "") ?? .medium
@@ -143,9 +156,20 @@ final class PetSettings: ObservableObject {
     }
 
     func resetPosition() {
-        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(Key.positionPrefix) {
+        for key in defaults.dictionaryRepresentation().keys
+        where key.hasPrefix(Key.positionPrefix) || key.hasPrefix(Key.dockAnchorPrefix) {
             defaults.removeObject(forKey: key)
         }
+    }
+
+    func savedDockAnchor(for screenID: String) -> CGPoint? {
+        guard let values = defaults.array(forKey: Key.dockAnchorPrefix + screenID) as? [Double],
+              values.count == 2 else { return nil }
+        return CGPoint(x: values[0], y: values[1])
+    }
+
+    func saveDockAnchor(_ point: CGPoint, for screenID: String) {
+        defaults.set([Double(point.x), Double(point.y)], forKey: Key.dockAnchorPrefix + screenID)
     }
 
     func savedPosition(for screenID: String) -> CGPoint? {

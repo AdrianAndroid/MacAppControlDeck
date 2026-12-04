@@ -174,4 +174,41 @@ final class PetDockLayoutTests: XCTestCase {
                                              visibleFrame: screen)
         XCTAssertGreaterThanOrEqual(origin.y, screen.minY + PetDockPlacement.margin - 0.5)
     }
+
+    // MARK: - 仅快捷栏模式
+
+    func testClampOriginKeepsDockOnScreen() {
+        let size = NSSize(width: 420, height: 120)
+        let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let left = PetDockPlacement.clampOrigin(NSPoint(x: -80, y: 40), dockSize: size, visibleFrame: visible)
+        XCTAssertEqual(left.x, visible.minX + PetDockPlacement.margin, accuracy: 0.5)
+        let right = PetDockPlacement.clampOrigin(NSPoint(x: 1400, y: 40), dockSize: size, visibleFrame: visible)
+        XCTAssertEqual(right.x, visible.maxX - size.width - PetDockPlacement.margin, accuracy: 0.5)
+        let bottom = PetDockPlacement.clampOrigin(NSPoint(x: 100, y: -50), dockSize: size, visibleFrame: visible)
+        XCTAssertEqual(bottom.y, visible.minY + PetDockPlacement.margin, accuracy: 0.5)
+    }
+
+    func testDefaultDockOnlyOriginSitsAboveBottomDock() {
+        let size = NSSize(width: 420, height: 120)
+        let visible = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let origin = PetDockPlacement.defaultDockOnlyOrigin(dockSize: size, visibleFrame: visible)
+        XCTAssertEqual(origin.x, visible.midX - size.width / 2, accuracy: 0.5)
+        XCTAssertEqual(origin.y, visible.minY + 56, accuracy: 0.5, "默认离底 56pt，避开 macOS Dock")
+    }
+
+    func testDockOnlyModeAndAnchorPersist() {
+        let suite = "pet-dock-only-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let settings = PetSettings(defaults: defaults)
+        XCTAssertFalse(settings.dockOnly)
+        settings.dockOnly = true
+        settings.saveDockAnchor(CGPoint(x: 0.25, y: 0.4), for: "screenA")
+
+        let reloaded = PetSettings(defaults: defaults)
+        XCTAssertTrue(reloaded.dockOnly)
+        XCTAssertEqual(reloaded.savedDockAnchor(for: "screenA")?.x ?? -1, 0.25, accuracy: 0.001)
+        XCTAssertEqual(reloaded.savedDockAnchor(for: "screenA")?.y ?? -1, 0.4, accuracy: 0.001)
+    }
 }

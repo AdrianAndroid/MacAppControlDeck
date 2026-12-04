@@ -1,12 +1,38 @@
 import AppKit
 import SwiftUI
 
+private enum PetSurfaceTab: Hashable {
+    case dockOnly
+    case bongoCat
+    case keyCat
+}
+
 struct PetSettingsView: View {
     @ObservedObject private var settings = PetSettings.shared
     @ObservedObject private var registry = ModuleRegistry.shared
     @ObservedObject private var deck = DeckState.shared
     @ObservedObject private var dockSettings = PetDockSettings.shared
     @State private var runtimeLoaded = false
+
+    private var surfaceTab: PetSurfaceTab {
+        if settings.dockOnly { return .dockOnly }
+        return settings.kind == .bongoCat ? .bongoCat : .keyCat
+    }
+
+    private var surfaceBinding: Binding<PetSurfaceTab> {
+        Binding(get: { surfaceTab }, set: { tab in
+            switch tab {
+            case .dockOnly:
+                settings.dockOnly = true
+            case .bongoCat:
+                settings.dockOnly = false
+                settings.kind = .bongoCat
+            case .keyCat:
+                settings.dockOnly = false
+                settings.kind = .keyCat
+            }
+        })
+    }
 
     var body: some View {
         ScrollView {
@@ -27,10 +53,17 @@ struct PetSettingsView: View {
         }
     }
 
+    private var dockVisible: Bool {
+        settings.dockOnly
+            ? PetDockCenter.shared.isDockOnlyVisible
+            : settings.visible
+    }
+
     private var statusCard: some View {
         GroupBox {
             HStack(spacing: 16) {
-                Image(systemName: settings.kind == .bongoCat ? "cat.fill" : "keyboard")
+                Image(systemName: settings.dockOnly ? "rectangle.grid.2x2.fill"
+                      : (settings.kind == .bongoCat ? "cat.fill" : "keyboard"))
                     .font(.system(size: 48))
                     .frame(width: 100, height: 100)
                 VStack(alignment: .leading, spacing: 8) {
@@ -45,8 +78,8 @@ struct PetSettingsView: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     HStack(spacing: 10) {
-                        Button(settings.visible ? "隐藏桌宠" : "显示桌宠") {
-                            if settings.visible {
+                        Button(dockVisible ? "隐藏快捷栏" : "显示快捷栏") {
+                            if dockVisible {
                                 PetModule.shared.hide()
                             } else {
                                 PetModule.shared.open()
@@ -72,15 +105,25 @@ struct PetSettingsView: View {
     private var appearanceCard: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 14) {
-                TabView(selection: $settings.kind) {
-                    ForEach(PetKind.allCases) { kind in
-                        Text(kind.detail)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-                            .tabItem { Text(kind.title) }
-                            .tag(kind)
-                    }
+                TabView(selection: surfaceBinding) {
+                    Text("只保留底部应用快捷栏；左上角四向手柄按住即可移动整条栏。桌宠窗口、键鼠监听与动画不加载。")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .tabItem { Text("仅快捷栏") }
+                        .tag(PetSurfaceTab.dockOnly)
+                    Text(PetKind.bongoCat.detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .tabItem { Text(PetKind.bongoCat.title) }
+                        .tag(PetSurfaceTab.bongoCat)
+                    Text(PetKind.keyCat.detail)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                        .tabItem { Text(PetKind.keyCat.title) }
+                        .tag(PetSurfaceTab.keyCat)
                 }
                 .frame(height: 70)
 
@@ -98,7 +141,7 @@ struct PetSettingsView: View {
                     .frame(width: 330)
                 }
 
-                if settings.kind == .bongoCat && !settings.live2DMode && PetRasterAssets.shared == nil {
+                if settings.kind == .bongoCat && !settings.live2DMode && PetRasterAssets.shared == nil && !settings.dockOnly {
                     HStack {
                         Text("键盘主题")
                         Spacer()
@@ -112,7 +155,7 @@ struct PetSettingsView: View {
                     }
                 }
 
-                Text("切换尺寸时窗口、猫、键盘和点击拦截区一起缩放，底部中心保持不动。")
+                Text("切换尺寸时窗口、猫、键盘和点击拦截区一起缩放，底部中心保持不动；仅快捷栏模式下尺寸只影响快捷栏图标大小。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }

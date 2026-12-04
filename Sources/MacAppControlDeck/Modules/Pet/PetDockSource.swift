@@ -255,3 +255,26 @@ enum PetDockPlacement {
         return NSPoint(x: x, y: y)
     }
 }
+
+extension PetDockPlacement {
+    /// 仅快捷栏模式：把窗口原点夹在可见区内并留 margin。
+    static func clampOrigin(_ origin: NSPoint,
+                            dockSize: NSSize,
+                            visibleFrame: NSRect,
+                            margin: CGFloat = PetDockPlacement.margin) -> NSPoint {
+        let minX = visibleFrame.minX + margin
+        let maxX = max(minX, visibleFrame.maxX - dockSize.width - margin)
+        let minY = visibleFrame.minY + margin
+        let maxY = max(minY, visibleFrame.maxY - dockSize.height - margin)
+        return NSPoint(x: min(maxX, max(minX, origin.x)),
+                       y: min(maxY, max(minY, origin.y)))
+    }
+
+    /// 仅快捷栏模式默认位置：底部居中、离底 56pt（避开 macOS Dock）。
+    static func defaultDockOnlyOrigin(dockSize: NSSize, visibleFrame: NSRect) -> NSPoint {
+        let x = visibleFrame.midX - dockSize.width / 2
+        let y = min(visibleFrame.minY + 56,
+                    max(visibleFrame.minY + margin, visibleFrame.maxY - dockSize.height - margin))
+        return NSPoint(x: x, y: y)
+    }
+}
