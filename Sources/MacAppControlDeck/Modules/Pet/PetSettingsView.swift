@@ -106,7 +106,7 @@ struct PetSettingsView: View {
         GroupBox {
             VStack(alignment: .leading, spacing: 14) {
                 TabView(selection: surfaceBinding) {
-                    Text("只保留底部应用快捷栏；左上角四向手柄按住即可移动整条栏。桌宠窗口、键鼠监听与动画不加载。")
+                    Text("只保留底部应用快捷栏；在栏内任意位置按住即可移动整条栏（点图标照常打开应用）。桌宠窗口、键鼠监听与动画不加载。")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

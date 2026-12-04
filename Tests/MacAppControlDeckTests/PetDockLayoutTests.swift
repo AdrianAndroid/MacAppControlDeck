@@ -129,6 +129,41 @@ final class PetDockLayoutTests: XCTestCase {
         XCTAssertFalse(PetDockSettings(defaults: defaults, notifiesCenter: false).wrapRows)
     }
 
+    // MARK: - 仅栏模式整条栏拖动
+
+    func testBarDragOnlyArmsInDockOnly() {
+        XCTAssertTrue(PetDockBarDrag.arms(dockOnly: true), "仅快捷栏模式下整条栏都能拖")
+        XCTAssertFalse(PetDockBarDrag.arms(dockOnly: false), "普通桌宠模式栏跟桌宠走")
+    }
+
+    func testBarDragKeepsSmallMoveAsClick() {
+        let start = CGPoint(x: 100, y: 100)
+        XCTAssertFalse(PetDockBarDrag.exceededThreshold(from: start, to: CGPoint(x: 102, y: 101)),
+                       "小位移仍算点击，图标要能正常打开")
+        XCTAssertTrue(PetDockBarDrag.exceededThreshold(from: start, to: CGPoint(x: 104, y: 100)))
+    }
+
+    // MARK: - 单行溢出横向滚动
+
+    func testScrollOffsetStaysInsideLimit() {
+        let scroll = PetDockScroll()
+        scroll.setLimit(120)
+        scroll.scroll(by: -80)
+        XCTAssertEqual(scroll.offset, -80, accuracy: 0.5)
+        scroll.scroll(by: -80)
+        XCTAssertEqual(scroll.offset, -120, accuracy: 0.5, "不能滚出内容末端")
+        scroll.scroll(by: 300)
+        XCTAssertEqual(scroll.offset, 0, accuracy: 0.5, "不能滚到第一格左边")
+    }
+
+    func testScrollResetsWhenLimitDisappears() {
+        let scroll = PetDockScroll()
+        scroll.setLimit(60)
+        scroll.scroll(by: -60)
+        scroll.setLimit(0)
+        XCTAssertEqual(scroll.offset, 0, accuracy: 0.5, "换行模式或内容不再溢出时回到起点")
+    }
+
     // MARK: - 屏幕边缘落点
 
     private var screen: NSRect { NSRect(x: 0, y: 0, width: 1440, height: 900) }

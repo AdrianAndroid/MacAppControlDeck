@@ -53,7 +53,7 @@ final class PetSettings: ObservableObject {
     @Published var kind: PetKind {
         didSet { defaults.set(kind.rawValue, forKey: Key.kind) }
     }
-    /// 只保留底部应用快捷栏：不显示桌宠窗口，快捷栏左上角给一个四向拖动手柄。
+    /// 只保留底部应用快捷栏：不显示桌宠窗口，栏内任意位置按住即可拖动整条栏。
     @Published var dockOnly: Bool {
         didSet { defaults.set(dockOnly, forKey: Key.dockOnly) }
     }

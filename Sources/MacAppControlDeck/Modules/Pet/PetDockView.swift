@@ -9,18 +9,21 @@ struct PetDockView: View {
     let size: PetSize
     /// 桌宠窗口宽度：换行模式以它为基准分列。
     let width: CGFloat
+    /// 仅快捷栏模式：整条栏可拖，横向滚动只走滚轮，不再挂长按横向拖动。
+    let dockOnly: Bool
 
     @ObservedObject private var settings = PetDockSettings.shared
     @ObservedObject private var stats = PetDockStats.shared
     @ObservedObject private var deck = DeckState.shared
     @ObservedObject private var ordering = AppDockOrdering.shared
+    @ObservedObject private var scroll = PetDockScroll.shared
 
     @State private var runningApps: [ButtonConfig]
     @State private var sortedApps: [ButtonConfig] = []
     @State private var sortedKey = ""
 
-    @State private var offset: CGFloat = 0
-    @State private var dragStart: CGFloat = 0
+    /// 长按横向拖动（普通桌宠模式）起点偏移；滚轮与它共用 `PetDockScroll`。
+    @State private var dragStart: CGFloat?
     @State private var scrolling = false
     @State private var hoveredID: String?
     @State private var runningBundleIDs: Set<String> = []
@@ -28,9 +31,10 @@ struct PetDockView: View {
     @State private var tooltipID: String?
     @State private var refreshSpin: Double = 0
 
-    init(size: PetSize, width: CGFloat = 0) {
+    init(size: PetSize, width: CGFloat = 0, dockOnly: Bool = false) {
         self.size = size
         self.width = width
+        self.dockOnly = dockOnly
         _runningApps = State(initialValue: PetDockFeed.apps(for: PetDockSettings.shared.source,
                                                            configured: DeckState.shared.appButtons))
     }
@@ -123,22 +127,23 @@ struct PetDockView: View {
                             }
                         }
                     )
-                    /* 单行模式才需要横向拖动；点击由每个图标自己的 onTapGesture 负责，
-                       避免整条手势在重建/位移时把点击吞掉。 */
+                    /* 普通桌宠模式：单行溢出仍靠长按横向拖动滚动。
+                       仅快捷栏模式整条栏已经被 AppKit 用来拖动窗口，横向滚动改走滚轮。 */
                     .contentShape(Rectangle())
                     .gesture(
                         DragGesture(minimumDistance: 3)
                             .onChanged { value in
+                                guard !dockOnly else { return }
                                 if !scrolling { cancelTooltip() }
                                 scrolling = true
-                                if dragStart == 0 { dragStart = offset }
-                                offset = dragStart + value.translation.width
+                                if dragStart == nil { dragStart = scroll.offset }
+                                PetDockScroll.shared.setOffset((dragStart ?? 0) + value.translation.width)
                             }
                             .onEnded { _ in
-                                offset = clampedOffset(maxScroll)
-                                dragStart = 0
+                                dragStart = nil
                                 scrolling = false
-                            }
+                            },
+                        including: dockOnly ? .none : .all
                     )
                 }
             }
@@ -316,11 +321,12 @@ struct PetDockView: View {
 
     private func clampedOffset(_ maxScroll: CGFloat) -> CGFloat {
         guard maxScroll > 0 else { return 0 }
-        return min(0, max(-maxScroll, offset))
+        return min(0, max(-maxScroll, scroll.offset))
     }
 
     /// 刷新格点击：立即重读运行列表，解除排序冻结，一次点击拿到最新结果。
     private func refreshRunningNow() {
+        guard !PetDockCenter.shared.barDragSwallowsClick else { return }
         cancelTooltip()
         withAnimation(.easeInOut(duration: 0.45)) { refreshSpin += 360 }
         ordering.resortNow()
@@ -328,6 +334,8 @@ struct PetDockView: View {
     }
 
     private func activate(_ button: ButtonConfig) {
+        // 这次按下已经变成拖动整条栏，松手时不再触发应用。
+        guard !PetDockCenter.shared.barDragSwallowsClick else { return }
         cancelTooltip()
         DeckState.shared.perform(button)
         ordering.recordClick(bundleID: button.bundleID, currentOrder: apps)
