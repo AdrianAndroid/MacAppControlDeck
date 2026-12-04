@@ -68,7 +68,7 @@ TBD - created by archiving change add-core-control-loop. Update Purpose after ar
 
 ### Requirement: 启动不自动弹出窗口
 
-应用 SHALL 以菜单栏驻留方式启动，启动过程 SHALL 不创建或显示任何应用窗口；设置窗口只允许在用户主动操作（菜单栏「设置…」、⌘,、`macappcontroldeck://settings/...` 深链接）时出现。
+应用 SHALL 以菜单栏驻留方式启动，启动过程 SHALL 不创建或显示任何应用窗口；设置窗口只允许在用户主动操作（菜单栏「设置…」、⌘,、`macappcontroldeck://settings/...` 深链接）时出现。⌘Q SHALL 只关闭当前活动窗口，MUST NOT 退出应用；真正退出 MUST 只能通过显式点击菜单项「退出 Mac 应用快捷控制台」（或系统关机 / 强制退出）。
 
 #### Scenario: 冷启动
 
@@ -85,7 +85,14 @@ TBD - created by archiving change add-core-control-loop. Update Purpose after ar
 #### Scenario: 设置窗口聚焦时的常用快捷键
 
 - **WHEN** 设置窗口是当前活动窗口
-- **THEN** ⌘, 再次前置设置窗口，⌘Q 退出应用
+- **THEN** ⌘, 再次前置设置窗口
+- **AND** ⌘Q 关闭当前活动窗口（设置、万年历、草图或系统工具），程序继续常驻状态栏、服务继续监听
+
+#### Scenario: 显式退出
+
+- **WHEN** 用户点击主菜单或状态栏菜单的「退出 Mac 应用快捷控制台」
+- **THEN** 服务停止、进程退出，手机端下一次探测显示「Mac 未连接」
+- **AND** 该菜单项不再绑定 ⌘Q，键盘误按不会触发退出
 
 ### Requirement: 退出与不可用感知
 

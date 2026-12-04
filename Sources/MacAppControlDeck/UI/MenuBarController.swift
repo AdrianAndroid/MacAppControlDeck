@@ -48,9 +48,15 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         settingsItem.target = self
         appMenu.addItem(settingsItem)
         appMenu.addItem(.separator())
+        /* ⌘Q 只收起窗口：这是个常驻状态栏的服务，误按退出等于停掉手机面板与桌宠。 */
+        let closeItem = NSMenuItem(title: "关闭窗口",
+                                   action: #selector(closeFrontWindow),
+                                   keyEquivalent: "q")
+        closeItem.target = self
+        appMenu.addItem(closeItem)
         let quitItem = NSMenuItem(title: "退出 Mac 应用快捷控制台",
                                   action: #selector(quit),
-                                  keyEquivalent: "q")
+                                  keyEquivalent: "")
         quitItem.target = self
         appMenu.addItem(quitItem)
         appMenuItem.submenu = appMenu
@@ -104,8 +110,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         menu.addItem(actionItem("设置…", #selector(openSettingsFromMenu),
                                 image: "gearshape", keyEquivalent: ","))
         menu.addItem(.separator())
-        menu.addItem(actionItem("退出 Mac 应用快捷控制台", #selector(quit), image: "power",
-                                keyEquivalent: "q"))
+        /* 退出不带键盘快捷键：常驻服务，退出必须显式点这一项。 */
+        menu.addItem(actionItem("退出 Mac 应用快捷控制台", #selector(quit), image: "power"))
     }
 
     /// 原地重排模块子菜单：按保存顺序排列、去掉隐藏项，并收集置顶命令。
@@ -207,6 +213,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @objc private func openSettingsFromMenu() {
         openSettings()
+    }
+
+    /// ⌘Q：只关闭当前活动窗口，进程继续常驻状态栏并对外服务。
+    @objc private func closeFrontWindow() {
+        let target = NSApp.keyWindow ?? settingsWindow
+        guard let target, target.isVisible else { return }
+        target.performClose(nil)
     }
 
     @objc private func quit() {
