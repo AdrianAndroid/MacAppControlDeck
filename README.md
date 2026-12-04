@@ -540,6 +540,7 @@ Docs/archive/                    # 历史归档
 
 ## 归档
 
+- 2026-12-04 修复仅栏手柄拖动不跟手：手柄改成独立小面板（纯 AppKit），拖动只移动快捷栏主面板、按屏幕坐标 1:1 跟手，不会再因窗口移动丢事件：[OpenSpec 变更](openspec/changes/archive/2026-12-04-fix-dock-only-handle-drag/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-12-04 仅快捷栏模式：外观 tab 增首位「仅快捷栏」，只留应用快捷栏、不加载桌宠运行时；左上角外侧四向手柄仅用于拖动整条栏，锚点按屏幕持久化，切回桌宠立即恢复：[OpenSpec 变更](openspec/changes/archive/2026-12-04-add-pet-dock-only-mode/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-12-01 修复钉图拖动哆嗦与关闭按钮不生效：拖动锚点改用屏幕坐标（避免自激抖动）、关掉系统 background drag、控件区按 `isFlipped` 命中右上角：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-pin-drag-jitter-and-close/proposal.md) · [能力规格](openspec/specs/capture-overlay-parity/spec.md)
 - 2026-12-01 修复钉剪贴板弹窗拖不动 / 再次钉不住：钉图改由 hosting view 手动拖动（右上角按钮区除外），新钉的窗口显式抬到最上层；新增 PinRepeatTests：[OpenSpec 变更](openspec/changes/archive/2026-12-01-fix-pin-clipboard-drag-and-repeat/proposal.md) · [能力规格](openspec/specs/capture-overlay-parity/spec.md)

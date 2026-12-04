@@ -9,8 +9,6 @@ struct PetDockView: View {
     let size: PetSize
     /// 桌宠窗口宽度：换行模式以它为基准分列。
     let width: CGFloat
-    /// 仅快捷栏模式：顶部画四向拖动手柄，窗口由手柄移动。
-    let dockOnly: Bool
 
     @ObservedObject private var settings = PetDockSettings.shared
     @ObservedObject private var stats = PetDockStats.shared
@@ -29,13 +27,10 @@ struct PetDockView: View {
     @State private var tooltipWork: DispatchWorkItem?
     @State private var tooltipID: String?
     @State private var refreshSpin: Double = 0
-    @State private var handleHovering = false
-    @State private var handleDragging = false
 
-    init(size: PetSize, width: CGFloat = 0, dockOnly: Bool = false) {
+    init(size: PetSize, width: CGFloat = 0) {
         self.size = size
         self.width = width
-        self.dockOnly = dockOnly
         _runningApps = State(initialValue: PetDockFeed.apps(for: PetDockSettings.shared.source,
                                                            configured: DeckState.shared.appButtons))
     }
@@ -69,52 +64,7 @@ struct PetDockView: View {
     }
 
     var body: some View {
-        if dockOnly {
-            VStack(alignment: .leading, spacing: 6) {
-                handleView
-                dockBody
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        } else {
-            dockBody
-        }
-    }
-
-    /// 仅快捷栏模式的四向拖动手柄：只负责移动整条栏。
-    private var handleView: some View {
-        Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
-            .font(.system(size: 12, weight: .semibold))
-            .foregroundStyle(Color.white.opacity(handleDragging ? 0.95 : (handleHovering ? 0.85 : 0.55)))
-            .frame(width: 22, height: 22)
-            .background(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .fill(Color.black.opacity(handleDragging ? 0.5 : (handleHovering ? 0.38 : 0.22)))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 7, style: .continuous)
-                    .stroke(Color.white.opacity(0.14), lineWidth: 1)
-            )
-            .padding(.leading, 4)
-            .contentShape(Rectangle())
-            .onHover { inside in
-                handleHovering = inside
-                if inside { NSCursor.openHand.push() } else { NSCursor.pop() }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { value in
-                        if !handleDragging {
-                            handleDragging = true
-                            NSCursor.closedHand.push()
-                        }
-                        PetDockCenter.shared.moveDock(by: value.translation)
-                    }
-                    .onEnded { _ in
-                        handleDragging = false
-                        NSCursor.pop()
-                        PetDockCenter.shared.endDockDrag()
-                    }
-            )
+        dockBody
     }
 
     private var dockBody: some View {

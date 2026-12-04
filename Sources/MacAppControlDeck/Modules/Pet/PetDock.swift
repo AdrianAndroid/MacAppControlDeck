@@ -174,10 +174,9 @@ final class PetDockCenter {
     private var dockOnly = false
     private var dockOnlyWidth: CGFloat = 420
     private var dragOrigin: NSPoint?
+    private var dragMouseStart: NSPoint?
     private var dragScreenID: String?
 
-    /// 仅快捷栏模式顶部给四向手柄留的高度（22 手柄 + 6 间距）。
-    static let handleHeight: CGFloat = 28
     private var buttonsCancellable: AnyCancellable?
 
     private init() {
@@ -216,7 +215,7 @@ final class PetDockCenter {
         builtSize = lastSize
         builtWidth = width
         builtDockOnly = dockOnly
-        hosting?.rootView = PetDockView(size: lastSize, width: width, dockOnly: dockOnly)
+        hosting?.rootView = PetDockView(size: lastSize, width: width)
     }
 
     func show(petFrame: NSRect, size: PetSize) {
@@ -243,6 +242,7 @@ final class PetDockCenter {
         petVisible = true
         dockOnlyWidth = max(240, width > 0 ? width : 420)
         dragOrigin = nil
+        dragMouseStart = nil
         AppDockOrdering.shared.resortNow()
         refreshContent(force: true)
     }
@@ -256,36 +256,51 @@ final class PetDockCenter {
         petVisible = false
     }
 
-    /// 手柄拖动：直接改窗口位置（屏幕坐标增量由 SwiftUI 传入）。
-    func moveDock(by translation: CGSize) {
-        guard dockOnly, let panel else { return }
-        if dragOrigin == nil {
-            dragOrigin = panel.frame.origin
-            dragScreenID = currentDockScreenID(for: panel.frame)
-        }
-        guard let origin = dragOrigin else { return }
-        let visible = dockOnlyVisibleFrame()
-        let target = PetDockPlacement.clampOrigin(NSPoint(x: origin.x + translation.width,
-                                                         y: origin.y + translation.height),
-                                                  dockSize: panel.frame.size,
-                                                  visibleFrame: visible)
-        panel.setFrameOrigin(target)
-    }
-
+    /// 系统拖动结束后调用：把窗口原点按屏幕归一化保存。
     func endDockDrag() {
-        defer { dragOrigin = nil }
+        defer {
+            dragOrigin = nil
+            dragMouseStart = nil
+        }
         guard dockOnly, let panel else { return }
         let visible = dockOnlyVisibleFrame()
         guard visible.width > 0, visible.height > 0 else { return }
         let anchor = CGPoint(x: (panel.frame.minX - visible.minX) / visible.width,
                              y: (panel.frame.minY - visible.minY) / visible.height)
         PetSettings.shared.saveDockAnchor(anchor, for: dragScreenID ?? dockScreenID())
+        PetDockHandlePanel.shared.update(dockFrame: panel.frame)
+    }
+
+    // MARK: - 手柄拖动（手柄是独立小面板，拖动时它自己不动，事件不会丢）
+
+    func beginHandleDrag() {
+        guard dockOnly, let panel else { return }
+        dragOrigin = panel.frame.origin
+        dragScreenID = currentDockScreenID(for: panel.frame)
+        dragMouseStart = NSEvent.mouseLocation
+    }
+
+    func dragHandleWithMouse() {
+        guard dockOnly, let panel, let origin = dragOrigin, let start = dragMouseStart else { return }
+        let now = NSEvent.mouseLocation
+        let visible = dockOnlyVisibleFrame()
+        let target = PetDockPlacement.clampOrigin(
+            NSPoint(x: origin.x + (now.x - start.x), y: origin.y + (now.y - start.y)),
+            dockSize: panel.frame.size,
+            visibleFrame: visible)
+        panel.setFrameOrigin(target)
+        PetDockHandlePanel.shared.update(dockFrame: panel.frame)
+    }
+
+    func endHandleDrag() {
+        endDockDrag()
     }
 
     func hideDockOnly() {
         guard dockOnly else { return }
         visible = false
         PetDockTooltip.shared.hide()
+        PetDockHandlePanel.shared.hide()
         panel?.orderOut(nil)
     }
 
@@ -366,7 +381,8 @@ final class PetDockCenter {
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
         panel.hidesOnDeactivate = false
-        panel.isMovable = false
+        /* 仅栏模式靠手柄 performDrag 移动窗口，必须允许 movable；普通模式窗口位置由桌宠驱动。 */
+        panel.isMovable = true
         let hosting = NSHostingView(rootView: PetDockView(size: lastSize, width: lastPetFrame.width))
         builtSize = lastSize
         builtWidth = lastPetFrame.width
@@ -414,7 +430,7 @@ final class PetDockCenter {
         let wrapped = PetDockSettings.shared.wrapRows
         let width = metrics.dockWidth(count: count, wrapped: wrapped)
         let contentHeight = metrics.dockHeight(count: count, wrapped: wrapped)
-        let size = NSSize(width: width, height: contentHeight + Self.handleHeight)
+        let size = NSSize(width: width, height: contentHeight)
         let visible = dockOnlyVisibleFrame()
 
         let origin: NSPoint
@@ -437,6 +453,7 @@ final class PetDockCenter {
             }
         }
         if !panel.isVisible { panel.orderFrontRegardless() }
+        PetDockHandlePanel.shared.show(above: target)
     }
 }
 
@@ -498,5 +515,140 @@ struct PetDockMetrics {
         guard wrapped, count > 0 else { return height }
         let r = CGFloat(rows(count: count))
         return r * tile + (r - 1) * spacing + paddingY * 2
+    }
+}
+
+/// 仅快捷栏模式左上角的四向手柄：独立的小 NSPanel，拖动时只移动快捷栏主面板。
+/// 手柄窗口自身不动，mouseDragged 不会像 SwiftUI 手势那样在窗口移动后丢失。
+@MainActor
+final class PetDockHandlePanel {
+    static let shared = PetDockHandlePanel()
+    static let size = NSSize(width: 22, height: 22)
+    private static let gap: CGFloat = 6
+    private static let leading: CGFloat = 4
+
+    private var panel: NSPanel?
+    private var view: HandleView?
+
+    func show(above dockFrame: NSRect) {
+        guard let panel = ensurePanel() else { return }
+        panel.setFrame(Self.frame(dockFrame: dockFrame), display: true)
+        if !panel.isVisible { panel.orderFrontRegardless() }
+    }
+
+    func update(dockFrame: NSRect) {
+        guard let panel, panel.isVisible else { return }
+        panel.setFrame(Self.frame(dockFrame: dockFrame), display: true)
+    }
+
+    func hide() {
+        panel?.orderOut(nil)
+    }
+
+    /// 手柄落点：贴快捷栏左上角外侧；顶部放不下时翻到快捷栏下沿左侧。
+    static func frame(dockFrame: NSRect) -> NSRect {
+        let visible = (NSScreen.screens.first { $0.frame.contains(NSPoint(x: dockFrame.midX, y: dockFrame.midY)) }?
+            .visibleFrame) ?? NSRect(origin: .zero, size: NSSize(width: 1920, height: 1080))
+        var x = dockFrame.minX + leading
+        x = max(visible.minX + 4, min(x, visible.maxX - size.width - 4))
+        var y = dockFrame.maxY + gap
+        if y + size.height > visible.maxY - 4 {
+            y = dockFrame.minY - size.height - gap
+        }
+        y = max(visible.minY + 4, min(y, visible.maxY - size.height - 4))
+        return NSRect(x: x, y: y, width: size.width, height: size.height)
+    }
+
+    private func ensurePanel() -> NSPanel? {
+        if let panel { return panel }
+        let panel = NSPanel(contentRect: NSRect(origin: .zero, size: Self.size),
+                            styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered,
+                            defer: false)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = false
+        panel.level = .floating
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        panel.hidesOnDeactivate = false
+        panel.isMovable = false
+        let view = HandleView()
+        panel.contentView = view
+        self.panel = panel
+        self.view = view
+        return panel
+    }
+
+    final class HandleView: NSView {
+        private var hovering = false {
+            didSet { needsDisplay = true }
+        }
+        private var tracking: NSTrackingArea?
+
+        override var acceptsFirstResponder: Bool { true }
+
+        override func updateTrackingAreas() {
+            super.updateTrackingAreas()
+            if let tracking { removeTrackingArea(tracking) }
+            let area = NSTrackingArea(rect: bounds,
+                                      options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                      owner: self)
+            addTrackingArea(area)
+            tracking = area
+        }
+
+        override func resetCursorRects() {
+            addCursorRect(bounds, cursor: .openHand)
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            let local = superview.map { convert(point, from: $0) } ?? point
+            return bounds.contains(local) ? self : nil
+        }
+
+        override func mouseDown(with event: NSEvent) {
+            NSCursor.closedHand.push()
+            PetDockCenter.shared.beginHandleDrag()
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            PetDockCenter.shared.dragHandleWithMouse()
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            NSCursor.pop()
+            PetDockCenter.shared.endHandleDrag()
+        }
+
+        override func mouseEntered(with event: NSEvent) {
+            hovering = true
+        }
+
+        override func mouseExited(with event: NSEvent) {
+            hovering = false
+        }
+
+        override func draw(_ dirtyRect: NSRect) {
+            super.draw(dirtyRect)
+            let rect = bounds.insetBy(dx: 0.5, dy: 0.5)
+            let path = NSBezierPath(roundedRect: rect, xRadius: 7, yRadius: 7)
+            NSColor.black.withAlphaComponent(hovering ? 0.4 : 0.24).setFill()
+            path.fill()
+            NSColor.white.withAlphaComponent(0.16).setStroke()
+            path.lineWidth = 1
+            path.stroke()
+
+            guard let base = NSImage(systemSymbolName: "arrow.up.and.down.and.arrow.left.and.right",
+                                      accessibilityDescription: nil) else { return }
+            let config = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
+                .applying(.init(paletteColors: [NSColor.white.withAlphaComponent(hovering ? 0.95 : 0.62)]))
+            guard let tinted = base.withSymbolConfiguration(config) else { return }
+            let size = tinted.size
+            let target = NSRect(x: rect.midX - size.width / 2,
+                                y: rect.midY - size.height / 2,
+                                width: size.width,
+                                height: size.height)
+            tinted.draw(in: target)
+        }
     }
 }
