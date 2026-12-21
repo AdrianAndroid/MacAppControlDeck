@@ -91,22 +91,57 @@ jobs:
             echo "标签 $TAG 与 Build/Info.plist 的 $PLIST 不一致"; exit 1
           fi
 
+      - name: 预检 Sparkle 更新密钥
+        if: steps.gate.outputs.skip != 'true'
+        env:
+          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          PUBKEY=$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' Build/Info.plist)
+          swift - "$RUNNER_TEMP/sparkle_ed_key" "$PUBKEY" <<'SWIFT'
+          import CryptoKit
+          import Foundation
+
+          func fail(_ message: String) -> Never {
+              FileHandle.standardError.write(Data((message + "\n").utf8))
+              exit(1)
+          }
+
+          let secret = ProcessInfo.processInfo.environment["SPARKLE_ED_PRIVATE_KEY"] ?? ""
+          guard let decoded = Data(base64Encoded: secret.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+              fail("Sparkle Secret 缺失或不是 Base64 文本")
+          }
+          let seed: Data
+          if decoded.count == 32 {
+              seed = decoded
+          } else {
+              guard let text = String(data: decoded, encoding: .utf8),
+                    let nested = Data(base64Encoded: text.trimmingCharacters(in: .whitespacesAndNewlines)),
+                    nested.count == 32 else {
+                  fail("Sparkle Secret 未包含有效的 32 字节种子")
+              }
+              seed = nested
+          }
+          guard let key = try? Curve25519.Signing.PrivateKey(rawRepresentation: seed),
+                key.publicKey.rawRepresentation.base64EncodedString() == CommandLine.arguments[2] else {
+              fail("Sparkle Secret 与 SUPublicEDKey 不匹配")
+          }
+          let keyFile = URL(fileURLWithPath: CommandLine.arguments[1])
+          try seed.base64EncodedString().write(to: keyFile, atomically: true, encoding: .utf8)
+          SWIFT
+          chmod 600 "$RUNNER_TEMP/sparkle_ed_key"
+
       - name: 构建 universal 发布包
         if: steps.gate.outputs.skip != 'true'
         run: ./Build/package-release.sh universal
 
       - name: 生成 appcast（EdDSA 签名）
         if: steps.gate.outputs.skip != 'true'
-        env:
-          SPARKLE_ED_PRIVATE_KEY: ${{ secrets.SPARKLE_ED_PRIVATE_KEY }}
         run: |
           set -euo pipefail
-          if [[ -z "${SPARKLE_ED_PRIVATE_KEY:-}" ]]; then
-            echo "缺少 Secret：SPARKLE_ED_PRIVATE_KEY"; exit 1
-          fi
-          echo "$SPARKLE_ED_PRIVATE_KEY" | base64 --decode > "$RUNNER_TEMP/sparkle_ed_key"
-          chmod 600 "$RUNNER_TEMP/sparkle_ed_key"
           export DECK_ED_KEY_FILE="$RUNNER_TEMP/sparkle_ed_key"
+          trap 'rm -f "$DECK_ED_KEY_FILE"' EXIT
           PREFIX="https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG:-${GITHUB_REF_NAME}}/"
           ./Build/make-appcast.sh BuildOutput/release/universal "$PREFIX"
 
