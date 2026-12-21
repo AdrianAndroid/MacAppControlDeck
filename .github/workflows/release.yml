@@ -53,6 +53,7 @@ jobs:
           DECK_SIGN_P12_PASSWORD: ${{ secrets.DECK_SIGN_P12_PASSWORD }}
         run: |
           set -euo pipefail
+          source Build/signing.sh
           if [[ -z "${DECK_SIGN_P12_BASE64:-}" ]]; then
             echo "缺少 Secret：DECK_SIGN_P12_BASE64"; exit 1
           fi
@@ -62,9 +63,23 @@ jobs:
           security unlock-keychain -p "$DECK_SIGN_P12_PASSWORD" "$KEYCHAIN"
           echo "$DECK_SIGN_P12_BASE64" | base64 --decode > "$RUNNER_TEMP/deck-signing.p12"
           security import "$RUNNER_TEMP/deck-signing.p12" -k "$KEYCHAIN" -P "$DECK_SIGN_P12_PASSWORD" -T /usr/bin/codesign -A
+          rm -f "$RUNNER_TEMP/deck-signing.p12"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$DECK_SIGN_P12_PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | sed 's/"//g')
-          security find-identity -v -p codesigning
+          FINGERPRINT=$(security find-certificate -Z -c "$DECK_CANONICAL_SIGN_IDENTITY" "$KEYCHAIN" | awk '/SHA-1 hash:/{print $NF}')
+          if [[ "$FINGERPRINT" != "$DECK_CANONICAL_SIGN_SHA1" ]]; then
+            echo "导入证书的 SHA-1 与固定发行证书不一致：$FINGERPRINT"
+            exit 1
+          fi
+          CERT="$RUNNER_TEMP/deck-signing-public.pem"
+          security find-certificate -p -c "$DECK_CANONICAL_SIGN_IDENTITY" "$KEYCHAIN" > "$CERT"
+          sudo -n security add-trusted-cert -d -r trustRoot -p codeSign -k /Library/Keychains/System.keychain "$CERT"
+          IDENTITIES=$(security find-identity -v -p codesigning "$KEYCHAIN")
+          printf '%s\n' "$IDENTITIES"
+          if [[ "$IDENTITIES" != *"$DECK_CANONICAL_SIGN_SHA1"* ]]; then
+            echo "固定发行证书仍不是有效的代码签名身份"
+            exit 1
+          fi
 
       - name: 标签与 Info.plist 版本一致
         if: env.RELEASE_TAG != '' && steps.gate.outputs.skip != 'true'
