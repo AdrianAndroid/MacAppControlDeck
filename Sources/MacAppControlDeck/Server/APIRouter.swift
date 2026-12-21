@@ -278,6 +278,23 @@ final class APIRouter {
     }
 
     @MainActor
+    private func orderedPanelApps(from configured: [ButtonConfig], source: PanelAppSource) -> [ButtonConfig] {
+        let apps = source == .running
+            ? PetDockFeed.assemble(running: runningSnapshot(), configured: configured)
+            : configured
+        return ordering.orderedApps(from: apps)
+    }
+
+    @MainActor
+    private func runningSelection(id: String) -> (button: ButtonConfig, order: [ButtonConfig])? {
+        guard appSource == .running else { return nil }
+        let configured = store.sortedButtons().filter { $0.kind == .app }
+        let order = orderedPanelApps(from: configured, source: .running)
+        guard let button = order.first(where: { $0.id == id }) else { return nil }
+        return (button, order)
+    }
+
+    @MainActor
     private func runningButton(id: String) -> ButtonConfig? {
         guard appSource == .running, id.hasPrefix("running.") else { return nil }
         return PetDockFeed.assemble(running: runningSnapshot(), configured: []).first { $0.id == id }
@@ -314,9 +331,7 @@ final class APIRouter {
         let source = appSource
         let all = store.sortedButtons()
         let configuredApps = all.filter { $0.kind == .app }
-        let apps = source == .running
-            ? PetDockFeed.assemble(running: runningSnapshot(), configured: configuredApps)
-            : ordering.orderedApps(from: configuredApps)
+        let apps = orderedPanelApps(from: configuredApps, source: source)
         let buttons = apps + all.filter { $0.kind != .app }
         let dtos = buttons.map { button -> ButtonDTO in
             guard button.kind == .app else {
@@ -374,17 +389,17 @@ final class APIRouter {
               !payload.buttonId.isEmpty else {
             return .error("bad-request", message: "请求格式错误，需要 buttonId", status: 400)
         }
-        var resolved = store.button(id: payload.buttonId)
-        if resolved == nil, payload.buttonId.hasPrefix("running.") {
-            resolved = await runningButton(id: payload.buttonId)
-        }
-        guard let button = resolved else {
+        let configuredButton = store.button(id: payload.buttonId)
+        let selection = configuredButton == nil && payload.buttonId.hasPrefix("running.")
+            ? await runningSelection(id: payload.buttonId)
+            : nil
+        guard let button = configuredButton ?? selection?.button else {
             return .error("button-not-found", message: "按钮不存在", status: 404)
         }
         switch button.kind {
         case .app:
             await MainActor.run {
-                ordering.recordClick(bundleID: button.bundleID)
+                ordering.recordClick(bundleID: button.bundleID, currentOrder: selection?.order)
             }
             let outcome = await activator.activate(bundleID: button.bundleID)
             struct Resp: Codable { var status: ActivateStatus; var message: String }

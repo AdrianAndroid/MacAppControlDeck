@@ -13,9 +13,16 @@ if [[ -z "$DIR" || -z "$PREFIX" ]]; then
   exit 2
 fi
 
-TOOLS="$ROOT/.build/artifacts/sparkle/Sparkle/bin"
-if [[ ! -x "$TOOLS/generate_appcast" ]]; then
-  echo "错误：找不到 Sparkle 工具：$TOOLS/generate_appcast"
+TOOLS=""
+for scratch in .build .build-arm64 .build-x86_64; do
+  candidate="$ROOT/$scratch/artifacts/sparkle/Sparkle/bin"
+  if [[ -x "$candidate/generate_appcast" ]]; then
+    TOOLS="$candidate"
+    break
+  fi
+done
+if [[ -z "$TOOLS" ]]; then
+  echo "错误：找不到 Sparkle generate_appcast"
   echo "请先执行 swift package resolve 下载 Sparkle 二进制产物。"
   exit 3
 fi

@@ -38,13 +38,16 @@ final class AppDockRouterTests: XCTestCase {
                                holdDuration: hold)
     }
 
-    private func makeRouter(store: ConfigStore, ordering: AppDockOrdering) -> APIRouter {
+    private func makeRouter(store: ConfigStore, ordering: AppDockOrdering,
+                            runningSnapshot: @escaping @MainActor () -> [PetDockRunningApp] = { [] }) -> APIRouter {
         let token = "test-token"
         store.addDevice(token: token, name: "iPhone")
         return APIRouter(store: store,
                          pairing: PairingManager(),
                          activator: FakeAppControl(),
-                         ordering: ordering)
+                         ordering: ordering,
+                         defaults: defaults,
+                         runningSnapshot: runningSnapshot)
     }
 
     private func request(_ method: String, _ path: String, token: String = "test-token", body: String = "") -> HTTPRequest {
@@ -86,6 +89,39 @@ final class AppDockRouterTests: XCTestCase {
         XCTAssertEqual(response.status, 200)
         XCTAssertEqual(stats.events["com.a"]?.count, 1)
         XCTAssertTrue(ordering.isHoldingOrder, "点击后应冻结当前顺序")
+    }
+
+    func testRunningAppsUseSharedOrderAndFreezeOnClick() async throws {
+        let store = ConfigStore(directory: directory)
+        _ = store.addButton(name: "A", bundleID: "com.a", appPath: "/Applications/A.app")
+        let ordering = makeOrdering(provide: { store.sortedButtons().filter { $0.kind == .app } })
+        settings.sortMode = .recent
+        stats.record(bundleID: "com.b", at: base)
+        defaults.set(PanelAppSource.running.rawValue, forKey: PanelAppSource.preferenceKey)
+        let snapshot = [
+            PetDockRunningApp(bundleID: "com.a", name: "A", launchDate: base, pid: 1),
+            PetDockRunningApp(bundleID: "com.b", name: "B", launchDate: base.addingTimeInterval(30), pid: 2)
+        ]
+        let router = makeRouter(store: store, ordering: ordering, runningSnapshot: { snapshot })
+
+        func appIDs() async throws -> [String] {
+            let response = await router.handle(request("GET", "/api/buttons"))
+            XCTAssertEqual(response.status, 200)
+            let payload = try JSONDecoder().decode(ButtonsResponse.self, from: response.body)
+            return payload.buttons.map(\.id)
+        }
+        let before = try await appIDs()
+        XCTAssertEqual(before, ["running.com.b", "running.com.a"])
+
+        let response = await router.handle(request("POST", "/api/activate",
+                                                   body: #"{"buttonId":"running.com.a"}"#))
+        XCTAssertEqual(response.status, 200)
+        let frozen = try await appIDs()
+        XCTAssertEqual(frozen, before)
+
+        ordering.resortNow()
+        let reordered = try await appIDs()
+        XCTAssertEqual(reordered, ["running.com.a", "running.com.b"])
     }
 
     func testOrderChangesOnlyAfterHoldExpires() async throws {

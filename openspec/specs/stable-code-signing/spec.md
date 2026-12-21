@@ -149,6 +149,7 @@ CI SHALL 在上传产物或发布 GitHub Release 前，校验应用的 designate
 
 - **WHEN** CI 构建了通过完整性校验的应用包
 - **THEN** 仅当 designated requirement 包含固定 Bundle ID 和固定证书根指纹时才允许上传或发布
+- **AND** Intel 与 Apple Silicon runner 使用同一固定签名校验
 
 #### Scenario: 签名与固定发布身份不一致
 

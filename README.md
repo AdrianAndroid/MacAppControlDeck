@@ -1,6 +1,6 @@
 # MacAppControlDeck · Mac 应用快捷控制台
 
-当前版本：`0.4.4`（2026-12-21）
+当前版本：`0.4.5`（2026-12-21）
 
 在局域网内用 iPhone / iPad / Android 的浏览器遥控 Mac：点击按钮即可启动或激活对应应用，自动切换到应用窗口所在的虚拟桌面并置于前台。无云服务、无公网、无注册账号。
 
@@ -70,9 +70,9 @@
 
 | 资产 | 用途 |
 | --- | --- |
-| `MacAppControlDeck-0.4.4-universal.dmg` | 首次安装（内含安装脚本与说明） |
-| `MacAppControlDeck-0.4.4-universal-installer.zip` | 聊天软件传输用（解压后双击安装脚本） |
-| `MacAppControlDeck-0.4.4-universal.zip` | 自动升级使用的更新包（App 在压缩包根目录，不用手动下载） |
+| `MacAppControlDeck-0.4.5-universal.dmg` | 首次安装（内含安装脚本与说明） |
+| `MacAppControlDeck-0.4.5-universal-installer.zip` | 聊天软件传输用（解压后双击安装脚本） |
+| `MacAppControlDeck-0.4.5-universal.zip` | 自动升级使用的更新包（App 在压缩包根目录，不用手动下载） |
 | `appcast.xml` / `SHA256SUMS.txt` | 升级清单与校验和（`shasum -a 256 -c SHA256SUMS.txt`） |
 
 **首次安装后就不用再手动下载**：菜单栏「检查更新…」或 设置 →「通用 → 更新」会自动从 GitHub Releases 拉新版本。
