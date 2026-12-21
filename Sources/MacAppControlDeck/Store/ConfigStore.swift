@@ -105,6 +105,34 @@ final class ConfigStore {
             UserDefaults.standard.set(true, forKey: hotkeysKey)
         }
 
+        let panelKey = "config.builtin.panel.seeded.v1"
+        if !UserDefaults.standard.bool(forKey: panelKey) {
+            if !buttons.contains(where: { $0.builtinAction == "panel.open" }) {
+                let quickMax = buttons.filter { Self.kindRank($0.kind) == 1 }.map { $0.sortOrder }.max() ?? -1
+                buttons.append(ButtonConfig(id: "builtin.panel.open",
+                                            kind: .builtin,
+                                            name: "打开手机面板",
+                                            sortOrder: quickMax + 1,
+                                            builtinAction: "panel.open"))
+                changed = true
+            }
+            UserDefaults.standard.set(true, forKey: panelKey)
+        }
+
+        let k380Key = "config.builtin.k380.seeded.v1"
+        if !UserDefaults.standard.bool(forKey: k380Key) {
+            if !buttons.contains(where: { $0.builtinAction == "k380.open" }) {
+                let quickMax = buttons.filter { Self.kindRank($0.kind) == 1 }.map { $0.sortOrder }.max() ?? -1
+                buttons.append(ButtonConfig(id: "builtin.k380.open",
+                                            kind: .builtin,
+                                            name: "恢复 K380 功能键",
+                                            sortOrder: quickMax + 1,
+                                            builtinAction: "k380.open"))
+                changed = true
+            }
+            UserDefaults.standard.set(true, forKey: k380Key)
+        }
+
         UserDefaults.standard.set(true, forKey: seededKey)
         if changed { saveButtons() }
     }

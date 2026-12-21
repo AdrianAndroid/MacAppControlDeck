@@ -26,6 +26,7 @@ let package = Package(
                 .copy("Modules/Pet/Resources/v6"),
                 .copy("Modules/Pet/Resources/live2d"),
                 .copy("Modules/Pet/Resources/keycat"),
+                .copy("Modules/K380/Resources/K380"),
                 .copy("Panel/Screen")
             ]
         ),

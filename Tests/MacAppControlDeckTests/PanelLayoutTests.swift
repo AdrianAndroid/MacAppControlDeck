@@ -126,6 +126,30 @@ final class PanelLayoutTests: XCTestCase {
         XCTAssertEqual(Set(result.compactMap { $0["font"] as? String }).count, 1, "快捷按钮应使用一致字号", file: file, line: line)
     }
 
+    func testRunningAppsModeUpdatesTitleAndPreservesShortcuts() {
+        waitFor("fixture") { (self.js("document.querySelector('#appsTitle')?.textContent") as? String) == "应用" }
+        _ = js(#"""
+        window.fetch=async (url)=>{
+          if(String(url).includes('/api/buttons')){
+            const buttons=[{id:'quick',kind:'builtin',name:'打开手机面板',symbol:'▤'}];
+            if(!window.hideRunningApp) buttons.unshift({id:'running.com.example.app',kind:'app',name:'运行应用',installed:true});
+            return new Response(JSON.stringify({appSource:'running',buttons}),{status:200});
+          }
+          return new Response('{}',{status:200});
+        };
+        void loadButtons();
+        """#)
+        waitFor("running app") { self.js("!!document.querySelector('[data-bid=\"running.com.example.app\"]')") as? Bool == true }
+        XCTAssertEqual(js("document.querySelector('#appsTitle').textContent") as? String, "当前运行的应用")
+        XCTAssertEqual(js("document.querySelector('#shortcutPages .label').textContent") as? String, "打开手机面板")
+
+        _ = js("window.hideRunningApp=true; void loadButtons();")
+        waitFor("running apps empty state") {
+            (self.js("document.querySelector('#appsPages .empty')?.textContent") as? String) == "暂无运行中的应用"
+        }
+        XCTAssertEqual(js("document.querySelector('#shortcutPages .label').textContent") as? String, "打开手机面板")
+    }
+
     func testResponsiveShortcutsAndFullscreenFallback() {
         waitFor("fixture") { (self.js("document.querySelectorAll('#shortcutPages .btn:not(.placeholder)').length") as? Int) == 10 }
         for size in [NSSize(width: 850, height: 320), NSSize(width: 976, height: 375), NSSize(width: 390, height: 844)] {

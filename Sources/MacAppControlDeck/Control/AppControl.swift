@@ -135,6 +135,24 @@ final class AppControl: AppControlling {
             log("辅助功能未授权，跳过 AXRaise")
         }
 
+        // 策略零点七：目标在跑但一个窗口都没有（Chrome 常见只剩后台实例）。
+        // LSOpen 对已在运行的应用等价于 `open -a`，会触发 applicationShouldHandleReopen 重新开窗。
+        if running.activationPolicy == .regular, axWindowState(bundleID).total == 0 {
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            if (try? await NSWorkspace.shared.openApplication(at: appURL, configuration: configuration)) != nil {
+                log("目标无任何窗口，已发送 reopen")
+                try? await Task.sleep(nanoseconds: 600_000_000)
+                if !Self.gate.isCurrent(token) { return Self.supersededOutcome() }
+                if let outcome = await evaluationIfSettled(bundleID, strategy: "reopen",
+                                                           wasHidden: running.isHidden, timeout: 1.5, token: token) {
+                    return outcome
+                }
+            } else {
+                log("reopen 请求失败")
+            }
+        }
+
         // 策略一：macOS 14+ 的上下文激活
         let contextOK = await running.activate(from: NSRunningApplication.current)
         log("activate(from:) -> \(contextOK)")
@@ -174,7 +192,12 @@ final class AppControl: AppControlling {
                 message: "系统未允许切到前台（当前前台：\(front)）。请到 系统设置 → 隐私与安全性 → 辅助功能 授权本程序并重启，之后可稳定切换")
         }
         if isTargetFront {
-            // 只在目标没有可见窗口、又未授权辅助功能时出现：系统只切了前台标记
+            let axState = axWindowState(bundleID)
+            if axState.total == 0 {
+                return AppActivationOutcome(
+                    status: .unconfirmed,
+                    message: "已切到前台，但这个应用当前没有任何窗口（可能被关掉了），请再点一次或在 Mac 上打开一个窗口")
+            }
             return AppActivationOutcome(
                 status: .unconfirmed,
                 message: "系统只把应用标记为前台，窗口没有跟过来（多为辅助功能权限未授权）。请到 App 设置页授权后重试")
@@ -196,8 +219,18 @@ final class AppControl: AppControlling {
             log("判定(\(strategy)) 已被更新的点击取代，放弃本次")
             return Self.supersededOutcome()
         }
-        log("判定(\(strategy)) 前台=\(front) 可见窗口=\(visibleWindowCount(bundleID)) 离屏窗口=\(offscreenWindowCount(bundleID))")
+        let axState = axWindowState(bundleID)
+        log("判定(\(strategy)) 前台=\(front) AX窗口=\(axState.total) 未最小化=\(axState.unminimized) "
+            + "可见窗口=\(visibleWindowCount(bundleID)) 离屏窗口=\(offscreenWindowCount(bundleID))")
         guard front else { return nil }
+        /* 有辅助功能权限时，「前台但没有可显示窗口」不算完成：
+           常见于同 bundleID 有多个实例（Chrome）或窗口被最小化，要继续走策略把窗口找回来。 */
+        if AXIsProcessTrusted(),
+           Self.runningApp(bundleID)?.activationPolicy == .regular,
+           axState.unminimized == 0 {
+            log("判定(\(strategy)) 目标已在前台但没有可显示窗口，继续尝试")
+            return nil
+        }
         return AppActivationOutcome(status: .activated,
                                     message: wasHidden ? "已取消隐藏并切到前台" : "已切换到前台")
     }
@@ -222,7 +255,8 @@ final class AppControl: AppControlling {
     private func offscreenWindowCount(_ bundleID: String) -> Int { windowCount(bundleID, onscreen: false) }
 
     private func windowCount(_ bundleID: String, onscreen: Bool) -> Int {
-        guard let pid = Self.runningApp(bundleID)?.processIdentifier else { return 0 }
+        let pids = Set(Self.runningApps(bundleID).map(\.processIdentifier))
+        guard !pids.isEmpty else { return 0 }
         var options: CGWindowListOption = [.excludeDesktopElements]
         if onscreen { options.insert(.optionOnScreenOnly) }
         guard let list = CGWindowListCopyWindowInfo(options, kCGNullWindowID) as? [[String: Any]] else {
@@ -235,7 +269,7 @@ final class AppControl: AppControlling {
             let bounds = info[kCGWindowBounds as String] as? [String: Any]
             let width = bounds?["Width"] as? Double ?? 0
             let height = bounds?["Height"] as? Double ?? 0
-            return ownerPID == pid && layer == 0 && onScreenNow != onscreen
+            return ownerPID.map(pids.contains) == true && layer == 0 && onScreenNow != onscreen
                 && width > 1 && height > 1
         }.count
     }
@@ -309,8 +343,50 @@ final class AppControl: AppControlling {
         return lhs.caseInsensitiveCompare(rhs) == .orderedSame
     }
 
+    /// 同一 bundleID 的所有未退出实例（Chrome 常见的 helper、旧实例都会命中）。
+    static func runningApps(_ bundleID: String) -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter {
+            isBundle($0.bundleIdentifier, bundleID) && !$0.isTerminated
+        }
+    }
+
+    /// 选「真正在用的那个实例」：前台 > 有窗口 > regular 策略 > 第一个。
+    /// Chrome 会同时存在 0 窗口的旧实例与 helper 进程，只取第一个会让点击落在一个没有窗口的实例上。
     static func runningApp(_ bundleID: String) -> NSRunningApplication? {
-        NSWorkspace.shared.runningApplications.first { isBundle($0.bundleIdentifier, bundleID) }
+        let instances = runningApps(bundleID)
+        guard !instances.isEmpty else { return nil }
+        if let active = instances.first(where: { $0.isActive }) { return active }
+        if let windowed = instances.first(where: { axWindowCount(pid: $0.processIdentifier) > 0 }) { return windowed }
+        if let regular = instances.first(where: { $0.activationPolicy == .regular }) { return regular }
+        return instances.first
+    }
+
+    private static func axWindowCount(pid: pid_t) -> Int {
+        let element = AXUIElementCreateApplication(pid)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &value) == .success,
+              let windows = value as? [AXUIElement] else { return 0 }
+        return windows.count
+    }
+
+    /// 目标应用所有实例的窗口统计：总数与未最小化数。
+    private func axWindowState(_ bundleID: String) -> (total: Int, unminimized: Int) {
+        var total = 0
+        var unminimized = 0
+        for app in Self.runningApps(bundleID) {
+            let element = AXUIElementCreateApplication(app.processIdentifier)
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &value) == .success,
+                  let windows = value as? [AXUIElement] else { continue }
+            total += windows.count
+            for window in windows {
+                var cfMinimized: CFTypeRef?
+                let minimized = AXUIElementCopyAttributeValue(window, kAXMinimizedAttribute as CFString, &cfMinimized) == .success
+                    && (cfMinimized as? Bool) == true
+                if !minimized { unminimized += 1 }
+            }
+        }
+        return (total, unminimized)
     }
 
     private func bestURL(forBundleID bundleID: String) -> URL? {
@@ -375,6 +451,12 @@ enum AppEnumerator {
 enum IconCache {
     static func cachedIconURL(appPath: String, cacheURL: URL) -> URL? {
         if FileManager.default.fileExists(atPath: cacheURL.path) { return cacheURL }
+        guard let png = pngData(appPath: appPath) else { return nil }
+        try? png.write(to: cacheURL)
+        return cacheURL
+    }
+
+    static func pngData(appPath: String) -> Data? {
         let nsImage = NSWorkspace.shared.icon(forFile: appPath)
         guard nsImage.size.width > 0 else { return nil }
         let size = NSSize(width: 128, height: 128)
@@ -385,9 +467,7 @@ enum IconCache {
                      operation: .copy, fraction: 1.0)
         target.unlockFocus()
         guard let tiff = target.tiffRepresentation,
-              let rep = NSBitmapImageRep(data: tiff),
-              let png = rep.representation(using: .png, properties: [:]) else { return nil }
-        try? png.write(to: cacheURL)
-        return cacheURL
+              let rep = NSBitmapImageRep(data: tiff) else { return nil }
+        return rep.representation(using: .png, properties: [:])
     }
 }

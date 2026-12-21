@@ -57,7 +57,7 @@
 
 ### Requirement: 仅栏整条栏拖动跟手
 
-仅快捷栏模式的整条栏拖动 SHALL 在拖动时 1:1 跟随鼠标位移，MUST NOT 因窗口移动而丢失拖动事件；拖动手势 SHALL 由内容宿主（`PetDockHostingView`）在交给 SwiftUI 之后接管，并在松手时持久化锚点。
+仅快捷栏模式的整条栏拖动 SHALL 在拖动时 1:1 跟随鼠标位移，MUST NOT 因窗口移动而丢失拖动事件；拖动手势 SHALL 由本地事件监听（`NSEvent.addLocalMonitorForEvents`，事件原样返回）被动接管，MUST NOT 拦截或改写 SwiftUI 的点击事件；松手时持久化锚点。
 
 #### Scenario: 按下拖动
 

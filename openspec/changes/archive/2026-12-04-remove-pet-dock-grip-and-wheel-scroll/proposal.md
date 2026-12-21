@@ -11,7 +11,8 @@
 - 移除 `PetDockHandlePanel`、`PetDockGrip` 与 `PetDockMetrics.leadingInset`：图标区回到普通左内边距，条宽与换行列数不再为拖动条留位。
 - 仅快捷栏模式下**整条栏任意位置**（含图标、空白）按下移动超过 4pt 即拖动整条栏，不足 4pt 仍算点击；覆盖换行与单行溢出两种模式。
 - 单行溢出模式的横向滚动改为**鼠标滚轮 / 触控板横向滑动**：新增 `PetDockScroll` 共享偏移，`PetDockHostingView.scrollWheel` 处理；普通桌宠模式仍保留长按横向拖动滚动。
-- 其余行为不变：拖动 1:1 跟手、贴边夹取、松手写 `pet.dockOnly.anchor.<screenID>`、图标点击 / 右键菜单 / 悬停气泡。
+- 拖动用本地事件监听被动观察（事件原样返回），不覆盖 `NSHostingView` 的 `mouseDown` / 手势掩码，图标点击路由保持原样。
+- 其余行为不变：拖动 1:1 跟手、贴边夹取、松手写 `pet.dockOnly.anchor.<screenID>`、右键菜单 / 悬停气泡。
 
 ## Capabilities
 

@@ -207,3 +207,9 @@ SOFTWARE.
   `Sources/MacAppControlDeck/Panel/Screen/icons/`；图标由页面按需加载并内联，动画为 SVG SMIL，无额外运行时。
 - 用法：和风天气 icon code 命中映射时使用；未命中或加载失败回退到本项目原有的静态线性图标。
 - 未修改图标几何与动画参数，仅通过 CSS `filter: invert(1)` 适配黑底。
+
+## OpenLogi K380 Fn Fix
+
+- 二进制来源：https://github.com/AdrianAndroid/openlogi-k380-fnfix/releases/tag/v0.1.0
+- 上游：https://github.com/AprilNEA/OpenLogi/tree/add090464422e431e1797e3080358746b162af7e
+- 许可：OpenLogi 为 MIT 或 Apache-2.0，K380 补丁为 MIT。见 `Resources/Licenses/OpenLogi-*.txt`。

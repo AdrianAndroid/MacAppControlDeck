@@ -1,6 +1,6 @@
 # MacAppControlDeck · Mac 应用快捷控制台
 
-当前版本：`0.4.3`（2026-11-30）
+当前版本：`0.4.4`（2026-12-21）
 
 在局域网内用 iPhone / iPad / Android 的浏览器遥控 Mac：点击按钮即可启动或激活对应应用，自动切换到应用窗口所在的虚拟桌面并置于前台。无云服务、无公网、无注册账号。
 
@@ -70,9 +70,9 @@
 
 | 资产 | 用途 |
 | --- | --- |
-| `MacAppControlDeck-0.4.3-universal.dmg` | 首次安装（内含安装脚本与说明） |
-| `MacAppControlDeck-0.4.3-universal-installer.zip` | 聊天软件传输用（解压后双击安装脚本） |
-| `MacAppControlDeck-0.4.3-universal.zip` | 自动升级使用的更新包（App 在压缩包根目录，不用手动下载） |
+| `MacAppControlDeck-0.4.4-universal.dmg` | 首次安装（内含安装脚本与说明） |
+| `MacAppControlDeck-0.4.4-universal-installer.zip` | 聊天软件传输用（解压后双击安装脚本） |
+| `MacAppControlDeck-0.4.4-universal.zip` | 自动升级使用的更新包（App 在压缩包根目录，不用手动下载） |
 | `appcast.xml` / `SHA256SUMS.txt` | 升级清单与校验和（`shasum -a 256 -c SHA256SUMS.txt`） |
 
 **首次安装后就不用再手动下载**：菜单栏「检查更新…」或 设置 →「通用 → 更新」会自动从 GitHub Releases 拉新版本。
@@ -444,7 +444,7 @@ open /Applications/MacAppControlDeck.app
 
 ```zsh
 swift test --filter PanelLayoutTests    # 只跑受影响的用例（默认做法）
-swift test                              # 全量 142 项；发版前或跨模块改动才跑，默认跳过 4 个真实激活用例
+swift test                              # 仅在明确要求全量时运行，默认跳过真实激活用例
 DECK_RUN_ACTIVATION_E2E=1 swift test    # 需要回归打开应用时显式启用
 ```
 
@@ -452,7 +452,7 @@ DECK_RUN_ACTIVATION_E2E=1 swift test    # 需要回归打开应用时显式启�
 
 「打开应用」的启动/激活流水线已稳定，日常回归不再重复手工验证；只有改动 `AppControl`、激活接口、按钮配置或权限/签名时才需要回归。详见 `AGENTS.md` 的 R3。
 
-自动化测试只跑受影响功能，不做全量回归（改面板就 `--filter PanelLayoutTests`，改桌宠就 `--filter Pet`）；全量只在跨模块改动或发版前跑。详见 `AGENTS.md` 的 R4。
+自动化测试默认只跑受影响功能（改面板用 `--filter PanelLayoutTests`，改桌宠用 `--filter Pet`）。只有用户明确要求时才跑全量。详见 [AGENTS.md 的 R4](AGENTS.md#r4-默认只测试受影响的功能)与 [OpenSpec 记录](openspec/changes/archive/2026-12-21-require-explicit-full-test-request/proposal.md)。
 
 ## 已知限制
 
@@ -540,6 +540,7 @@ Docs/archive/                    # 历史归档
 
 ## 归档
 
+- 2026-12-07 修复同 bundleID 多实例 / 无窗口应用点了没反应：Chrome 同时有 0 窗口旧实例与 helper 进程时，`runningApp` 会命中错实例；改为「前台 > 有窗口 > regular」挑实例，成功判定要求存在未最小化窗口，完全没窗口时走 LSOpen reopen 让应用自己开窗，诊断窗口数统计全部实例：[OpenSpec 变更](openspec/changes/archive/2026-12-07-fix-activation-with-duplicate-instances/proposal.md) · [能力规格](openspec/specs/app-control/spec.md)
 - 2026-12-04 ⌘Q 改为关闭窗口而不是退出：主菜单新增「关闭窗口」⌘Q（关设置/万年历/草图/系统工具），主菜单与状态栏菜单的「退出」都去掉 ⌘Q 绑定——常驻服务退出必须显式点菜单项，误按 ⌘Q 只收起窗口：[OpenSpec 变更](openspec/changes/archive/2026-12-04-make-cmd-q-close-window-instead-of-quit/proposal.md) · [能力规格](openspec/specs/host-app-shell/spec.md)
 - 2026-12-04 去掉仅栏拖动条、整条栏直接拖：栏内任意位置（含图标）按住移动即拖动整条栏，4pt 内仍算点击、拖动时吞掉图标点击；单行溢出的横向滚动改用滚轮 / 触控板（`PetDockScroll`），普通桌宠模式仍保留长按横向拖动滚动：[OpenSpec 变更](openspec/changes/archive/2026-12-04-remove-pet-dock-grip-and-wheel-scroll/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)
 - 2026-12-04 快捷栏拖动条移到栏内最左侧：去掉栏外悬浮的四向箭头方块，改成栏内最左侧 14pt 竖向拖动条（4×18pt 胶囊握把，idle / hover / 拖动三态），图标区起点右移、条宽与换行列数计入；换行模式下栏内任意位置按住移动也能拖整条栏（不足 4pt 仍算点击，点图标照常打开应用），单行溢出模式保留横向滚动，拖动仍按屏幕坐标 1:1 跟手：[OpenSpec 变更](openspec/changes/archive/2026-12-04-move-pet-dock-handle-into-bar/proposal.md) · [能力规格](openspec/specs/desktop-pet/spec.md)

@@ -13,6 +13,7 @@ enum SettingsTab: Hashable {
     case calendar
     case pet
     case systemTool
+    case k380
     case screen
     case buttons
     case devices
@@ -57,6 +58,9 @@ struct SettingsView: View {
                 Section("系统工具") {
                     sidebarRow(.systemTool, "PureMac", "trash.fill")
                 }
+                Section("键盘") {
+                    sidebarRow(.k380, "K380 功能键", "keyboard")
+                }
                 Section("关于") {
                     sidebarRow(.about, "关于", "info.circle")
                 }
@@ -96,6 +100,8 @@ struct SettingsView: View {
             PetModule.shared.settingsView()
         case .systemTool:
             SystemToolModule.shared.settingsView()
+        case .k380:
+            K380Module.shared.settingsView()
         case .screen:
             ScreenSettingsView()
         case .buttons:
@@ -341,6 +347,7 @@ struct GeneralSettingsView: View {
 
 struct RemoteServiceSettingsView: View {
     @ObservedObject private var state = DeckState.shared
+    @AppStorage(PanelAppSource.preferenceKey) private var appSource = PanelAppSource.configured
 
     var body: some View {
         ScrollView {
@@ -385,6 +392,11 @@ struct RemoteServiceSettingsView: View {
                     Button(state.serverStatus.running ? "重新启动服务" : "启动服务") {
                         state.restart()
                     }
+                }
+
+                Picker("手机面板应用来源", selection: $appSource) {
+                    Text("已配置的应用").tag(PanelAppSource.configured)
+                    Text("当前运行的应用").tag(PanelAppSource.running)
                 }
 
                 VStack(alignment: .leading, spacing: 8) {

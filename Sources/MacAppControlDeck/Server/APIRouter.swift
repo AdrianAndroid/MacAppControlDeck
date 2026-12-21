@@ -64,6 +64,8 @@ final class APIRouter {
     let injector: ShortcutInjecting
     private let iconDirectory: URL
     private let ordering: AppDockOrdering
+    private let defaults: UserDefaults
+    private let runningSnapshot: @MainActor () -> [PetDockRunningApp]
     private let maxBodySize = 4096
     private let quickActionQueue = DispatchQueue(label: "deck.quick-actions", qos: .userInitiated)
     private let logger = RequestLogger.shared
@@ -73,12 +75,16 @@ final class APIRouter {
          activator: AppControlling,
          injector: ShortcutInjecting = KeyInjector(),
          iconDirectory: URL? = nil,
-         ordering: AppDockOrdering? = nil) {
+         ordering: AppDockOrdering? = nil,
+         defaults: UserDefaults = .standard,
+         runningSnapshot: @escaping @MainActor () -> [PetDockRunningApp] = { PetDockFeed.snapshot() }) {
         self.store = store
         self.pairing = pairing
         self.activator = activator
         self.injector = injector
         self.ordering = ordering ?? .shared
+        self.defaults = defaults
+        self.runningSnapshot = runningSnapshot
         self.iconDirectory = iconDirectory ?? ConfigStore.defaultDirectory().appendingPathComponent("icons")
         try? FileManager.default.createDirectory(at: self.iconDirectory, withIntermediateDirectories: true)
     }
@@ -199,6 +205,8 @@ final class APIRouter {
             return await handlePair(request)
         case ("GET", "/api/buttons"):
             return await withAuth(request) { _ in await self.handleButtons() }
+        case ("GET", "/api/running-app-icon"):
+            return await withAuth(request) { _ in await self.handleRunningAppIcon(request.path) }
         case ("POST", "/api/activate"):
             return await withAuth(request) { _ in await handleActivate(request) }
         default:
@@ -265,6 +273,28 @@ final class APIRouter {
         }
     }
 
+    private var appSource: PanelAppSource {
+        PanelAppSource(rawValue: defaults.string(forKey: PanelAppSource.preferenceKey) ?? "") ?? .configured
+    }
+
+    @MainActor
+    private func runningButton(id: String) -> ButtonConfig? {
+        guard appSource == .running, id.hasPrefix("running.") else { return nil }
+        return PetDockFeed.assemble(running: runningSnapshot(), configured: []).first { $0.id == id }
+    }
+
+    @MainActor
+    private func handleRunningAppIcon(_ path: String) -> HTTPResponse {
+        guard let id = Self.queryValue(path, "id"),
+              let app = runningButton(id: id),
+              !app.appPath.isEmpty,
+              let png = IconCache.pngData(appPath: app.appPath) else {
+            return .error("not-found", message: "图标不存在", status: 404)
+        }
+        return HTTPResponse(status: 200, contentType: "image/png", body: png,
+                            headers: ["Cache-Control": "private, no-store"])
+    }
+
     @MainActor
     private func handleButtons() -> HTTPResponse {
         struct ButtonDTO: Codable {
@@ -276,11 +306,18 @@ final class APIRouter {
             var iconUrl: String?
             var symbol: String?
         }
-        struct Resp: Codable { var buttons: [ButtonDTO] }
+        struct Resp: Codable {
+            var buttons: [ButtonDTO]
+            var appSource: String
+        }
 
+        let source = appSource
         let all = store.sortedButtons()
-        let orderedApps = ordering.orderedApps(from: all.filter { $0.kind == .app })
-        let buttons = orderedApps + all.filter { $0.kind != .app }
+        let configuredApps = all.filter { $0.kind == .app }
+        let apps = source == .running
+            ? PetDockFeed.assemble(running: runningSnapshot(), configured: configuredApps)
+            : ordering.orderedApps(from: configuredApps)
+        let buttons = apps + all.filter { $0.kind != .app }
         let dtos = buttons.map { button -> ButtonDTO in
             guard button.kind == .app else {
                 return ButtonDTO(id: button.id,
@@ -294,6 +331,18 @@ final class APIRouter {
                                      : (button.kind == .builtin
                                         ? BuiltinActions.symbol(for: button.builtinAction)
                                         : button.displaySymbol))
+            }
+            if source == .running {
+                var icon = URLComponents()
+                icon.path = "/api/running-app-icon"
+                icon.queryItems = [URLQueryItem(name: "id", value: button.id)]
+                return ButtonDTO(id: button.id,
+                                 kind: ButtonKind.app.rawValue,
+                                 name: button.name,
+                                 bundleID: button.bundleID,
+                                 installed: true,
+                                 iconUrl: button.appPath.isEmpty ? nil : icon.string,
+                                 symbol: nil)
             }
             var url: String?
             let hasIcon = IconCache.cachedIconURL(appPath: button.appPath,
@@ -311,7 +360,9 @@ final class APIRouter {
                              iconUrl: url,
                              symbol: nil)
         }
-        return .json(Resp(buttons: dtos))
+        var response = HTTPResponse.json(Resp(buttons: dtos, appSource: source.rawValue))
+        response.headers["Cache-Control"] = "private, no-store"
+        return response
     }
 
     private func handleActivate(_ request: HTTPRequest) async -> HTTPResponse {
@@ -323,7 +374,11 @@ final class APIRouter {
               !payload.buttonId.isEmpty else {
             return .error("bad-request", message: "请求格式错误，需要 buttonId", status: 400)
         }
-        guard let button = store.button(id: payload.buttonId) else {
+        var resolved = store.button(id: payload.buttonId)
+        if resolved == nil, payload.buttonId.hasPrefix("running.") {
+            resolved = await runningButton(id: payload.buttonId)
+        }
+        guard let button = resolved else {
             return .error("button-not-found", message: "按钮不存在", status: 404)
         }
         switch button.kind {

@@ -101,7 +101,7 @@ struct PetDockView: View {
                     .padding(.vertical, metrics.paddingY)
                     .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
                 } else {
-                    HStack(spacing: spacing) {
+                    let strip = HStack(spacing: spacing) {
                         ForEach(0..<count, id: \.self) { index in
                             tileContent(index: index,
                                         tile: tile,
@@ -127,24 +127,28 @@ struct PetDockView: View {
                             }
                         }
                     )
-                    /* 普通桌宠模式：单行溢出仍靠长按横向拖动滚动。
-                       仅快捷栏模式整条栏已经被 AppKit 用来拖动窗口，横向滚动改走滚轮。 */
-                    .contentShape(Rectangle())
-                    .gesture(
-                        DragGesture(minimumDistance: 3)
-                            .onChanged { value in
-                                guard !dockOnly else { return }
-                                if !scrolling { cancelTooltip() }
-                                scrolling = true
-                                if dragStart == nil { dragStart = scroll.offset }
-                                PetDockScroll.shared.setOffset((dragStart ?? 0) + value.translation.width)
-                            }
-                            .onEnded { _ in
-                                dragStart = nil
-                                scrolling = false
-                            },
-                        including: dockOnly ? .none : .all
-                    )
+                    /* 普通桌宠模式：单行溢出靠长按横向拖动滚动。
+                       仅栏模式下整条栏已由 AppKit 用来拖窗口、滚动走滚轮，这里必须整段不挂手势：
+                       `.gesture(_:including: .none)` 会连子视图的点击一起关掉，图标就点不动了。 */
+                    if dockOnly {
+                        strip
+                    } else {
+                        strip
+                            .contentShape(Rectangle())
+                            .gesture(
+                                DragGesture(minimumDistance: 3)
+                                    .onChanged { value in
+                                        if !scrolling { cancelTooltip() }
+                                        scrolling = true
+                                        if dragStart == nil { dragStart = scroll.offset }
+                                        PetDockScroll.shared.setOffset((dragStart ?? 0) + value.translation.width)
+                                    }
+                                    .onEnded { _ in
+                                        dragStart = nil
+                                        scrolling = false
+                                    }
+                            )
+                    }
                 }
             }
             .background(

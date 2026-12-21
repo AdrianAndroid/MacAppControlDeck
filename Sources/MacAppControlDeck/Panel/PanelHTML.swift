@@ -1,7 +1,7 @@
 import Foundation
 
 enum PanelHTML {
-    static let version = "2026-11-27.2"
+    static let version = "2026-12-21.1"
     static let content = """
     <!DOCTYPE html>
     <html lang="zh-CN">
@@ -201,7 +201,7 @@ enum PanelHTML {
     <div id="toast"></div>
     <div id="main">
       <section class="zone" id="appsZone">
-        <div class="zone-head"><div class="zone-title">应用</div><div class="dots" id="appsDots"></div></div>
+        <div class="zone-head"><div class="zone-title" id="appsTitle">应用</div><div class="dots" id="appsDots"></div></div>
         <div class="pages" id="appsPages"></div>
       </section>
       <section class="zone" id="shortcutsZone">
@@ -359,20 +359,26 @@ enum PanelHTML {
         setStatus('Mac 未连接','err'); return false;
       }
       let lastButtonsKey='';
-      function renderIfChanged(buttons){
-        const key=JSON.stringify(buttons||[]);
+      let runningAppsMode=false;
+      function renderIfChanged(buttons, source){
+        const running=source==='running';
+        const key=JSON.stringify([running,buttons||[]]);
         if(key===lastButtonsKey) return;
         lastButtonsKey=key;
+        runningAppsMode=running;
+        $('#appsTitle').textContent=running?'当前运行的应用':'应用';
         render(buttons);
       }
 
       async function loadButtons(){
         try{
-          const res=await api('/api/buttons');
+          const res=await api('/api/buttons',{cache:'no-store'});
           if(!res.ok){ showPair(); return; }
           const data=await res.json();
-          localStorage.setItem('deck_buttons',JSON.stringify(data.buttons));
-          renderIfChanged(data.buttons);
+          renderIfChanged(data.buttons,data.appSource);
+          const cachedButtons=data.appSource==='running'
+            ?data.buttons.filter(b=>b.kind!=='app'):data.buttons;
+          localStorage.setItem('deck_buttons',JSON.stringify(cachedButtons));
         }catch(e){ const cached=localStorage.getItem('deck_buttons'); if(cached) renderIfChanged(JSON.parse(cached)); }
       }
 
@@ -399,7 +405,7 @@ enum PanelHTML {
         mainEl.classList.add('show');
         pairEl.classList.remove('show');
 
-        if(!buttons.length){
+        if(!buttons.length&&!runningAppsMode){
           appsPagesEl.innerHTML=''; appsDotsEl.innerHTML='';
           shortcutPagesEl.innerHTML=''; shortcutDotsEl.innerHTML='';
           shortcutsZone.style.display='none';
@@ -495,7 +501,16 @@ enum PanelHTML {
       function renderZone(pagesEl,dotsEl,items,cols,rows,kind){
         const prev=pageIndex(pagesEl);
         pagesEl.innerHTML=''; dotsEl.innerHTML='';
-        if(!items.length){ return; }
+        if(!items.length){
+          pagesEl.onscroll=null;
+          if(kind==='app'&&runningAppsMode){
+            const tip=document.createElement('div');
+            tip.className='empty';
+            tip.textContent='暂无运行中的应用';
+            pagesEl.appendChild(tip);
+          }
+          return;
+        }
         const per=cols*rows;
         const pages=chunk(items,per);
         pages.forEach(itemsInPage=>{
@@ -542,11 +557,31 @@ enum PanelHTML {
         if(kind==='shortcut'||kind==='command'||kind==='builtin'){
           el.innerHTML=`<div class="symbol">${escapeText(b.symbol||'—')}</div><div class="label">${escapeText(b.name)}</div><div class="state"></div>`;
         } else {
-          el.innerHTML=(b.iconUrl?`<img src="${b.iconUrl}" alt="">`:'<div class="fallback">▸</div>')+
+          const privateIcon=b.iconUrl?.startsWith('/api/running-app-icon?');
+          el.innerHTML=(b.iconUrl&&!privateIcon?`<img src="${b.iconUrl}" alt="">`:'<div class="fallback">▸</div>')+
             `<div class="label">${escapeText(b.name)}${b.installed?'':'<br><span style="color:var(--warn);font-size:10px">应用缺失</span>'}</div><div class="state"></div>`;
+          if(privateIcon) loadRunningIcon(b.iconUrl,el);
         }
         el.addEventListener('click',()=>enqueue(b,el,kind));
         return el;
+      }
+
+      async function loadRunningIcon(path,el){
+        try{
+          const res=await api(path,{cache:'no-store'});
+          if(!res.ok) return;
+          const blob=await res.blob();
+          if(!el.isConnected) return;
+          const url=URL.createObjectURL(blob);
+          const img=document.createElement('img');
+          img.alt='';
+          img.onload=()=>{
+            URL.revokeObjectURL(url);
+            el.querySelector('.fallback')?.replaceWith(img);
+          };
+          img.onerror=()=>URL.revokeObjectURL(url);
+          img.src=url;
+        }catch(e){}
       }
 
       function setState(el,text,cls){ const s=el.querySelector('.state'); s.textContent=text; s.className='state '+(cls||''); if(el.classList.contains('shortcut')) fitShortcutContent(); }

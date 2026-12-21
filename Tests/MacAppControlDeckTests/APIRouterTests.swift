@@ -61,6 +61,83 @@ final class APIRouterTests: XCTestCase {
         XCTAssertEqual(activate.status, 401)
     }
 
+    @MainActor
+    func test_phoneRunningAppsSwitchesSourceAndRejectsStaleButtons() async throws {
+        let suite = "panel-app-source-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        let store = ConfigStore(directory: directory)
+        let saved = store.addButton(name: "固定应用", bundleID: "com.example.saved", appPath: "/Saved.app")
+        let quick = store.addBuiltinButton(name: "打开手机面板", action: "panel.open")
+        let activator = FakeAppControl()
+        var snapshot = [
+            PetDockRunningApp(bundleID: "com.example.running", name: "运行应用",
+                              path: "/System/Library/CoreServices/Finder.app", launchDate: nil, pid: 1,
+                              isRegular: true, isTerminated: false),
+            PetDockRunningApp(bundleID: "com.example.agent", name: "后台程序",
+                              path: "/Agent.app", launchDate: nil, pid: 2,
+                              isRegular: false, isTerminated: false)
+        ]
+        let ordering = AppDockOrdering(settings: PetDockSettings(defaults: defaults, notifiesCenter: false),
+                                       stats: PetDockStats(defaults: defaults),
+                                       appsProvider: { store.sortedButtons().filter { $0.kind == .app } })
+        let router = APIRouter(store: store, pairing: PairingManager(), activator: activator,
+                               iconDirectory: directory.appendingPathComponent("icons"),
+                               ordering: ordering, defaults: defaults, runningSnapshot: { snapshot })
+        let paired = await pair(router: router, code: router.pairing.newCode())
+        let token = try XCTUnwrap(paired)
+
+        struct Button: Decodable {
+            let id: String
+            let iconUrl: String?
+        }
+        struct List: Decodable {
+            let appSource: String
+            let buttons: [Button]
+        }
+        func load() async throws -> List {
+            let response = await router.handle(makeRequest("GET", "/api/buttons", token: token))
+            XCTAssertEqual(response.status, 200)
+            return try JSONDecoder().decode(List.self, from: response.body)
+        }
+
+        let configured = try await load()
+        XCTAssertEqual(configured.appSource, "configured")
+        XCTAssertEqual(configured.buttons.map(\.id), [saved.id, quick.id])
+
+        defaults.set(PanelAppSource.running.rawValue, forKey: PanelAppSource.preferenceKey)
+        let live = try await load()
+        let runningID = "running.com.example.running"
+        XCTAssertEqual(live.appSource, "running")
+        XCTAssertEqual(live.buttons.map(\.id), [runningID, quick.id])
+        let iconPath = try XCTUnwrap(live.buttons.first?.iconUrl)
+        let unauthorizedIcon = await router.handle(makeRequest("GET", iconPath))
+        XCTAssertEqual(unauthorizedIcon.status, 401)
+        let icon = await router.handle(makeRequest("GET", iconPath, token: token))
+        XCTAssertEqual(icon.contentType, "image/png")
+        XCTAssertFalse(icon.body.isEmpty)
+
+        let request = makeRequest("POST", "/api/activate",
+                                  body: try JSONEncoder().encode(["buttonId": runningID]), token: token)
+        let activated = await router.handle(request)
+        XCTAssertEqual(activated.status, 200)
+        XCTAssertEqual(activator.lastBundleID, "com.example.running")
+
+        snapshot.removeFirst()
+        activator.lastBundleID = nil
+        let updated = try await load()
+        XCTAssertEqual(updated.buttons.map(\.id), [quick.id])
+        let stale = await router.handle(request)
+        XCTAssertEqual(stale.status, 404)
+        XCTAssertNil(activator.lastBundleID)
+        XCTAssertNil(store.button(id: runningID))
+
+        defaults.set(PanelAppSource.configured.rawValue, forKey: PanelAppSource.preferenceKey)
+        let restored = try await load()
+        XCTAssertEqual(restored.buttons.map(\.id), [saved.id, quick.id])
+    }
+
     func test_wrongPairingCodeIssuesNoToken() async {
         let router = makeRouter()
         _ = router.pairing.newCode()

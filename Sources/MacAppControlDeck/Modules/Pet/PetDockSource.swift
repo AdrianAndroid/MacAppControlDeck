@@ -126,7 +126,7 @@ enum PetDockLayout {
 
 /// 快捷栏列表来源：Deck 配置的应用，或当前运行中的应用。
 ///
-/// 运行中的应用被合成为临时 `ButtonConfig`（不落盘、不进手机面板），
+/// 运行中的应用被合成为临时 `ButtonConfig`，不写入按钮配置，
 /// 因此排序、点击、悬停与拖动全部复用现有链路。
 @MainActor
 enum PetDockFeed {

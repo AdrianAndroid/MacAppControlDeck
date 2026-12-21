@@ -15,6 +15,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ModuleRegistry.shared.register(CalendarModule.shared)
         ModuleRegistry.shared.register(PetModule.shared)
         ModuleRegistry.shared.register(SystemToolModule.shared)
+        ModuleRegistry.shared.register(K380Module.shared)
         GlobalHotKeys.shared.install()
         MenuBarController.shared.install()
         // 自动升级最后启动：菜单栏先就绪，Sparkle 的后台检查弹窗才不会压在空状态上。

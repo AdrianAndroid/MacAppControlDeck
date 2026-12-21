@@ -178,6 +178,7 @@ final class PetDockCenter {
     private var dragScreenID: String?
 
     private var buttonsCancellable: AnyCancellable?
+    private var barDragMonitor: Any?
 
     private init() {
         // 增删应用按钮会改变条宽或让来源从空变为非空，需要重排窗口。
@@ -277,6 +278,33 @@ final class PetDockCenter {
 
     var barDragSwallowsClick: Bool { isBarDragging }
 
+    /// 监听快捷栏上的左键事件来移动窗口，事件原样返回，不影响 SwiftUI 的点击与右键菜单。
+    private func ensureBarDragMonitor() {
+        guard barDragMonitor == nil else { return }
+        barDragMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) {
+            [weak self] event in
+            self?.handleBarMouseEvent(event)
+            return event
+        }
+    }
+
+    private func handleBarMouseEvent(_ event: NSEvent) {
+        guard dockOnly, let panel else { return }
+        switch event.type {
+        case .leftMouseDown:
+            guard event.window === panel else { return }
+            beginBarDrag()
+        case .leftMouseDragged:
+            guard dragMouseStart != nil else { return }
+            dragBarWithMouse()
+        case .leftMouseUp:
+            guard dragMouseStart != nil else { return }
+            endBarDrag()
+        default:
+            break
+        }
+    }
+
     func beginBarDrag() {
         guard dockOnly, let panel else { return }
         guard PetDockBarDrag.arms(dockOnly: true) else { return }
@@ -342,6 +370,8 @@ final class PetDockCenter {
     func shutdown() {
         petVisible = false
         hideDock()
+        if let barDragMonitor { NSEvent.removeMonitor(barDragMonitor) }
+        barDragMonitor = nil
         panel = nil
         hosting = nil
         lastSignature = ""
@@ -411,6 +441,7 @@ final class PetDockCenter {
         panel.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
         self.panel = panel
         self.hosting = hosting
+        ensureBarDragMonitor()
     }
 
     private func relayout(count: Int) {
@@ -586,23 +617,8 @@ final class PetDockScroll: ObservableObject {
     }
 }
 
-/// 快捷栏内容宿主：先把事件交给 SwiftUI（图标点击、悬停、右键菜单照旧），再让栏本身跟手拖动。
+/// 快捷栏内容宿主：只接管滚轮，鼠标点击 / 拖动仍由 SwiftUI 与快捷栏自己的事件监听处理。
 final class PetDockHostingView: NSHostingView<PetDockView> {
-    override func mouseDown(with event: NSEvent) {
-        super.mouseDown(with: event)
-        PetDockCenter.shared.beginBarDrag()
-    }
-
-    override func mouseDragged(with event: NSEvent) {
-        super.mouseDragged(with: event)
-        PetDockCenter.shared.dragBarWithMouse()
-    }
-
-    override func mouseUp(with event: NSEvent) {
-        super.mouseUp(with: event)
-        PetDockCenter.shared.endBarDrag()
-    }
-
     /// 单行溢出模式用滚轮 / 触控板横向滚动图标，不再靠横向长按拖动。
     override func scrollWheel(with event: NSEvent) {
         guard !PetDockSettings.shared.wrapRows else {

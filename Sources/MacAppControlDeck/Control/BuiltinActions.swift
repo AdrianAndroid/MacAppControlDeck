@@ -13,6 +13,7 @@ enum BuiltinActions {
         Preset(id: "settings.open", name: "打开设置", symbol: "⚙"),
         Preset(id: "hotkeys.open", name: "打开快捷键设置", symbol: "⌨"),
         Preset(id: "network.open", name: "打开网络地址", symbol: "📶"),
+        Preset(id: "panel.open", name: "打开手机面板", symbol: "▤"),
         Preset(id: "capture.area", name: "截图（区域）", symbol: "⛶"),
         Preset(id: "capture.full", name: "截全屏", symbol: "▣"),
         Preset(id: "capture.window", name: "截窗口", symbol: "⬚"),
@@ -23,6 +24,7 @@ enum BuiltinActions {
         Preset(id: "screen.open", name: "打开副屏", symbol: "🖥"),
         Preset(id: "pet.open", name: "打开桌面宠物", symbol: "🐾"),
         Preset(id: "update.check", name: "检查更新", symbol: "↑"),
+        Preset(id: "k380.open", name: "打开 K380 功能键恢复", symbol: "⌨"),
         Preset(id: "systemTool.open", name: "打开 PureMac", symbol: "🧹")
     ]
 
@@ -47,6 +49,10 @@ enum BuiltinActions {
             case "network.open":
                 DeckState.shared.refreshAddresses()
                 MenuBarController.shared.openSettings(tab: .remoteService)
+            case "panel.open":
+                let state = DeckState.shared
+                state.refreshAddresses()
+                state.openPanelInBrowser()
             case "capture.area": MacShotController.shared.captureArea()
             case "capture.full": MacShotController.shared.captureFullScreen()
             case "capture.window": MacShotController.shared.captureWindow()
@@ -57,6 +63,7 @@ enum BuiltinActions {
             case "screen.open": DeckState.shared.openScreenInBrowser()
             case "pet.open": PetModule.shared.open()
             case "update.check": UpdateController.shared.checkForUpdates()
+            case "k380.open": K380Module.shared.restore()
             case "systemTool.open": SystemToolModule.shared.open()
             default: break
             }
