@@ -28,7 +28,8 @@ final class DeckState: ObservableObject {
     let pairing = PairingManager()
     private let server: DeckHTTPServer
     private var expiryTimer: Timer?
-    private var accessibilityTimer: Timer?
+    private var deviceRefreshTimer: Timer?
+    private var permissionRefreshTimer: Timer?
     private let pathMonitor = NWPathMonitor()
     private let pathQueue = DispatchQueue(label: "deck.networkpath")
     private var networkMonitorStarted = false
@@ -46,7 +47,7 @@ final class DeckState: ObservableObject {
         refreshAddresses()
         startNetworkMonitor()
         refreshAll()
-        pollAccessibility()
+        startDeviceRefresh()
     }
 
     /// 重新计算当前 IP 与稳定 .local 地址。
@@ -75,18 +76,37 @@ final class DeckState: ObservableObject {
         pathMonitor.start(queue: pathQueue)
     }
 
-    /// 定期轮询辅助功能授权状态，用户在系统设置授权后面板状态自动变绿。
-    private func pollAccessibility() {
-        accessibilityTimer?.invalidate()
-        accessibilityTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
+    private func startDeviceRefresh() {
+        deviceRefreshTimer?.invalidate()
+        deviceRefreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             DispatchQueue.main.async {
-                self?.accessibilityReady = AXIsProcessTrusted()
-                self?.inputMonitoringReady = CGPreflightListenEventAccess()
-                self?.missionControlSpaceSwitchEnabled = DeckState.readSpaceSwitchSetting()
-                self?.automationReady = DeckState.readAutomationPermission()
                 self?.refreshScreenClients()
                 self?.refreshDevices()
             }
+        }
+    }
+
+    func refreshPermissionStatus() {
+        let accessibility = AXIsProcessTrusted()
+        let inputMonitoring = CGPreflightListenEventAccess()
+        let spaceSwitch = Self.readSpaceSwitchSetting()
+        let automation = Self.readAutomationPermission()
+        if accessibilityReady != accessibility { accessibilityReady = accessibility }
+        if inputMonitoringReady != inputMonitoring { inputMonitoringReady = inputMonitoring }
+        if missionControlSpaceSwitchEnabled != spaceSwitch { missionControlSpaceSwitchEnabled = spaceSwitch }
+        if automationReady != automation { automationReady = automation }
+    }
+
+    private func refreshPermissionsAfterUserAction() {
+        refreshPermissionStatus()
+        permissionRefreshTimer?.invalidate()
+        let deadline = ProcessInfo.processInfo.systemUptime + 30
+        permissionRefreshTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] timer in
+            guard let self, ProcessInfo.processInfo.systemUptime < deadline else {
+                timer.invalidate()
+                return
+            }
+            self.refreshPermissionStatus()
         }
     }
 
@@ -94,6 +114,7 @@ final class DeckState: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
+        refreshPermissionsAfterUserAction()
     }
 
     static func readSpaceSwitchSetting() -> Bool {
@@ -135,18 +156,21 @@ final class DeckState: ObservableObject {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation") {
             NSWorkspace.shared.open(url)
         }
+        refreshPermissionsAfterUserAction()
     }
 
     func openDesktopDockSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Desktop-Settings.extension?MissionControl") {
             NSWorkspace.shared.open(url)
         }
+        refreshPermissionsAfterUserAction()
     }
 
     func openInputMonitoringSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent") {
             NSWorkspace.shared.open(url)
         }
+        refreshPermissionsAfterUserAction()
     }
 
     func requestInputMonitoring() {
@@ -172,11 +196,13 @@ final class DeckState: ObservableObject {
     }
 
     func refreshDevices() {
-        devices = store.devices
+        let latest = store.devices
+        if devices != latest { devices = latest }
     }
 
     func refreshScreenClients() {
-        screenClients = store.screenClientSnapshot()
+        let latest = store.screenClientSnapshot()
+        if screenClients != latest { screenClients = latest }
     }
 
     func removeScreenClient(_ client: ScreenClientRecord) {
@@ -221,7 +247,8 @@ final class DeckState: ObservableObject {
 
     func revoke(_ device: DeviceRecord) {
         store.revokeDevice(token: device.token)
-        devices = store.devices
+        let latest = store.devices
+        if devices != latest { devices = latest }
     }
 
     func addInstalledApp(_ app: InstalledApp) {

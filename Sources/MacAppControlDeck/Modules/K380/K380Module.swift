@@ -1,4 +1,5 @@
 import AppKit
+import MacShotKit
 import SwiftUI
 
 @MainActor
@@ -12,16 +13,20 @@ final class K380Module: FeatureModule {
     let defaultEnabled = true
     private var tool: Process?
 
-    func start() {}
+    func start() {
+        StatusBarRegistry.shared.register(K380StatusBarEntry())
+    }
+
     func stop() {}
 
     func menuItems() -> [NSMenuItem] {
         let parent = NSMenuItem(title: title, action: nil, keyEquivalent: "")
         parent.identifier = NSUserInterfaceItemIdentifier("k380.root")
-        parent.image = NSImage(systemSymbolName: systemImage, accessibilityDescription: nil)
+        parent.image = K380StatusBarEntry.icon
 
         let submenu = NSMenu(title: title)
         let restoreItem = NSMenuItem(title: "恢复标准 F1～F12", action: #selector(restore), keyEquivalent: "")
+        restoreItem.image = K380StatusBarEntry.icon
         restoreItem.target = self
         restoreItem.identifier = NSUserInterfaceItemIdentifier("k380.open")
         submenu.addItem(restoreItem)
@@ -85,10 +90,6 @@ final class K380Module: FeatureModule {
     }
 
     private func showResult(_ message: String) {
-        let alert = NSAlert()
-        alert.messageText = title
-        alert.informativeText = message
-        NSApp.activate(ignoringOtherApps: true)
-        alert.runModal()
+        MacShotController.shared.showToast(message)
     }
 }

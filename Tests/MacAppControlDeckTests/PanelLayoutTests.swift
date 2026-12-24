@@ -126,6 +126,30 @@ final class PanelLayoutTests: XCTestCase {
         XCTAssertEqual(Set(result.compactMap { $0["font"] as? String }).count, 1, "快捷按钮应使用一致字号", file: file, line: line)
     }
 
+    func testIdlePanelQueriesOnlyAfterRefreshEvent() {
+        waitFor("initial buttons load") {
+            js("document.querySelectorAll('.btn').length > 0") as? Bool == true
+        }
+        _ = js("""
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => false });
+            window.refreshRequests = [];
+            const priorFetch = window.fetch;
+            window.fetch = (...args) => {
+                window.refreshRequests.push(String(args[0]));
+                return priorFetch(...args);
+            };
+            setTimeout(() => { window.idleRefreshCheckComplete = true; }, 2300);
+            """)
+        waitFor("idle interval elapsed") {
+            js("window.idleRefreshCheckComplete === true") as? Bool == true
+        }
+        XCTAssertEqual(js("window.refreshRequests.length") as? Int, 0)
+        _ = js("window.dispatchEvent(new Event('online'))")
+        waitFor("reconnect loads buttons") {
+            js("window.refreshRequests.includes('/api/buttons')") as? Bool == true
+        }
+    }
+
     func testRunningAppsModeUpdatesTitleAndPreservesShortcuts() {
         waitFor("fixture") { (self.js("document.querySelector('#appsTitle')?.textContent") as? String) == "应用" }
         _ = js(#"""

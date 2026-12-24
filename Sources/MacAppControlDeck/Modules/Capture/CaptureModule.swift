@@ -157,6 +157,11 @@ import SwiftUI
         MacShotController.shared.captureWindow()
     }
 
+    func captureOpenMenu(fullScreen: Bool, dismissMenu: () -> Void) {
+        syncDirectories()
+        MacShotController.shared.captureOpenMenu(fullScreen: fullScreen, dismissMenu: dismissMenu)
+    }
+
     @objc func quickSaveArea() {
         syncDirectories()
         MacShotController.shared.quickSaveArea()

@@ -9,6 +9,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     private var statusItem: NSStatusItem?
     private let menu = NSMenu()
+    private var menuKeyObserver: CFRunLoopObserver?
+    private var menuLocalKeyMonitor: Any?
     private var settingsWindow: NSWindow?
     private let state = DeckState.shared
 
@@ -68,6 +70,59 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         rebuild()
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        guard menu === self.menu, GlobalHotKeys.shared.beginMenuCaptureKeys() else { return }
+        menuLocalKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, let fullScreen = GlobalHotKeys.shared.menuCaptureIsFullScreen(for: event) else {
+                return event
+            }
+            self.captureTrackedMenu(fullScreen: fullScreen)
+            return nil
+        }
+        // AppKit 的普通本地监视器看不到菜单跟踪循环直接取走的事件。
+        menuKeyObserver = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.beforeSources.rawValue,
+                                                             true, 0) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.checkTrackedMenuEvents() }
+        }
+        if let menuKeyObserver {
+            let mode = CFRunLoopMode(RunLoop.Mode.eventTracking.rawValue as CFString)
+            CFRunLoopAddObserver(CFRunLoopGetMain(), menuKeyObserver, mode)
+        }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        guard menu === self.menu else { return }
+        if let menuKeyObserver { CFRunLoopObserverInvalidate(menuKeyObserver) }
+        menuKeyObserver = nil
+        if let menuLocalKeyMonitor { NSEvent.removeMonitor(menuLocalKeyMonitor) }
+        menuLocalKeyMonitor = nil
+        GlobalHotKeys.shared.endMenuCaptureKeys()
+    }
+
+    @MainActor
+    private func checkTrackedMenuEvents() {
+        var events: [NSEvent] = []
+        while let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .eventTracking, dequeue: true) {
+            events.append(event)
+        }
+        var capture: Bool?
+        for event in events {
+            if capture == nil, let fullScreen = GlobalHotKeys.shared.menuCaptureIsFullScreen(for: event) {
+                capture = fullScreen
+            } else {
+                NSApp.postEvent(event, atStart: false)
+            }
+        }
+        if let capture { captureTrackedMenu(fullScreen: capture) }
+    }
+
+    @MainActor
+    private func captureTrackedMenu(fullScreen: Bool) {
+        CaptureModule.shared.captureOpenMenu(fullScreen: fullScreen) { [menu] in
+            menu.cancelTrackingWithoutAnimation()
+        }
     }
 
     private func rebuild() {

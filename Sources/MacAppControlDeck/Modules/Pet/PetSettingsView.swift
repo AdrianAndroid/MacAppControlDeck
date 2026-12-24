@@ -338,5 +338,6 @@ struct PetSettingsView: View {
         } label: {
             Label("权限与隐私", systemImage: "lock.shield")
         }
+        .onAppear { deck.refreshPermissionStatus() }
     }
 }

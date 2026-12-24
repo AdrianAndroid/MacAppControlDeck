@@ -508,6 +508,7 @@ struct RemoteServiceSettingsView: View {
         } label: {
             Label("权限", systemImage: "lock.shield")
         }
+        .onAppear { state.refreshPermissionStatus() }
     }
 
     private func permissionRow(ok: Bool,

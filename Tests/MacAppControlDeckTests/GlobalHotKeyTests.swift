@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 import Carbon.HIToolbox
 @testable import MacAppControlDeck
@@ -42,6 +43,35 @@ final class GlobalHotKeyTests: XCTestCase {
         XCTAssertTrue(flags.contains(.control))
         XCTAssertTrue(flags.contains(.option))
         XCTAssertFalse(flags.contains(.command))
+    }
+
+    func testMenuCaptureKeysMatchRegisteredCombinationAndRestoreIt() throws {
+        _ = NSApplication.shared
+        let manager = GlobalHotKeys(store: GlobalHotKeyStore(directory: directory))
+        let combo = ShortcutCombo(modifiers: [.control, .option, .shift], keyCode: UInt16(kVK_F18), keyLabel: "F18")
+        XCTAssertEqual(manager.setCombo("capture.area.f1", combo), .ok)
+        XCTAssertEqual(manager.setEnabled("capture.area.f1", true), .ok)
+        manager.install()
+        defer { manager.uninstall() }
+        try XCTSkipUnless(manager.status(for: "capture.area.f1") == .registered, "测试组合被系统占用")
+
+        func event(flags: NSEvent.ModifierFlags, repeatKey: Bool = false) throws -> NSEvent {
+            try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: flags,
+                                           timestamp: 0, windowNumber: 0, context: nil,
+                                           characters: "", charactersIgnoringModifiers: "",
+                                           isARepeat: repeatKey, keyCode: combo.keyCode))
+        }
+
+        let flags: NSEvent.ModifierFlags = [.control, .option, .shift, .function]
+        let capture = try event(flags: flags)
+        XCTAssertNil(manager.menuCaptureIsFullScreen(for: capture))
+        XCTAssertTrue(manager.beginMenuCaptureKeys())
+        XCTAssertEqual(manager.menuCaptureIsFullScreen(for: capture), false)
+        XCTAssertNil(manager.menuCaptureIsFullScreen(for: try event(flags: .control)))
+        XCTAssertNil(manager.menuCaptureIsFullScreen(for: try event(flags: flags, repeatKey: true)))
+        manager.endMenuCaptureKeys()
+        XCTAssertNil(manager.menuCaptureIsFullScreen(for: capture))
+        XCTAssertEqual(manager.status(for: "capture.area.f1"), .registered)
     }
 
     func testValidationRules() {

@@ -31,11 +31,16 @@ final class OverlayCoordinator: NSObject, OverlayWindowControllerDelegate, PinWi
 
     // MARK: - Overlay lifecycle
 
+    func captureScreenSnapshots() -> [ScreenCapture] {
+        let context = ScreenCaptureManager.makeImmediateCaptureContext()
+        return ScreenCaptureManager.captureAllScreensImmediately(context: context)
+    }
+
     /// 与上游一致：先抓取全部显示器的静态画面，再为每块屏幕各建一个覆盖层。
     /// 这样暗色遮罩来自真实截图，选区也能跨屏。
     @discardableResult
     func beginOverlay(screen: NSScreen? = nil, auto: AutoAction = .none,
-                      fullScreen: Bool = false) -> OverlayWindowController {
+                      fullScreen: Bool = false, snapshots: [ScreenCapture]? = nil) -> OverlayWindowController {
         endCountdown()
         // 丢弃上一次尚未结束的覆盖层，避免热键连按时叠加多个遮罩。
         for stale in overlayControllers { stale.dismiss() }
@@ -45,8 +50,7 @@ final class OverlayCoordinator: NSObject, OverlayWindowControllerDelegate, PinWi
         let preferred = screen ?? NSScreen.preferred ?? NSScreen.main ?? NSScreen.screens.first!
 
         // 必须在任何覆盖层出现之前抓屏，否则截到的是遮罩本身。
-        let context = ScreenCaptureManager.makeImmediateCaptureContext()
-        let captures = ScreenCaptureManager.captureAllScreensImmediately(context: context)
+        let captures = snapshots ?? captureScreenSnapshots()
 
         var controllers: [OverlayWindowController] = []
         for capture in captures {

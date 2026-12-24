@@ -150,6 +150,20 @@ public enum CaptureSelectionPreset: Equatable, CaseIterable {
         }
     }
 
+    public func captureOpenMenu(fullScreen: Bool, dismissMenu: () -> Void) {
+        let coordinator = OverlayCoordinator.shared
+        let snapshots = coordinator.captureScreenSnapshots()
+        dismissMenu()
+        // 先让 AppKit 退出菜单跟踪，再让覆盖层接管焦点。
+        DispatchQueue.main.async {
+            guard !snapshots.isEmpty else {
+                self.showPermissionAlert()
+                return
+            }
+            self.overlayController = coordinator.beginOverlay(fullScreen: fullScreen, snapshots: snapshots)
+        }
+    }
+
     public func quickSaveArea() {
         guard ensurePermission() else { return }
         runWithCaptureDelay {

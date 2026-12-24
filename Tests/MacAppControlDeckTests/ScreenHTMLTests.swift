@@ -1,7 +1,31 @@
+import JavaScriptCore
 import XCTest
 @testable import MacAppControlDeck
 
 final class ScreenHTMLTests: XCTestCase {
+    func testCountdownClockUsesAbsoluteEpochInNonUTCZone() throws {
+        let page = ScreenHTML.content
+        let start = try XCTUnwrap(page.range(of: "  var macEpochSeconds ="))
+        let end = try XCTUnwrap(page.range(of: "  function loadMacTime()", range: start.upperBound..<page.endIndex))
+        let context = try XCTUnwrap(JSContext())
+        context.evaluateScript("""
+        var window = {};
+        var document = { querySelector: function () { return null; } };
+        var location = { search: '' };
+        function setInterval() {}
+        """)
+        context.evaluateScript(String(page[start.lowerBound..<end.lowerBound]))
+        context.evaluateScript("""
+        Date.now = function () { return 2000; };
+        macEpochSeconds = 1700000000;
+        macFetchedAt = 1000;
+        macOffsetMinutes = 480;
+        """)
+        XCTAssertNil(context.exception)
+        XCTAssertEqual(context.evaluateScript("deckClock.epoch()").toDouble(), 1_700_000_001)
+        XCTAssertEqual(context.evaluateScript("deckClock.now().getTime() / 1000").toDouble(), 1_700_028_801)
+    }
+
     func testContentLoadsFromResource() {
         XCTAssertFalse(ScreenHTML.content.isEmpty, "副屏 HTML 资源未加载，页面会白屏")
         XCTAssertTrue(ScreenHTML.content.contains("<!DOCTYPE html>"))

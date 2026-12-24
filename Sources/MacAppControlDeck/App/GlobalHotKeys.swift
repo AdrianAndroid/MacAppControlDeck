@@ -63,7 +63,8 @@ final class GlobalHotKeys: ObservableObject {
 
     private let store: GlobalHotKeyStore
     private var handler: EventHandlerRef?
-    private var hotKeyRefs: [EventHotKeyRef] = []
+    private var hotKeyRefs: [UInt32: EventHotKeyRef] = [:]
+    private var menuCaptureIDs: Set<UInt32> = []
     private var actions: [UInt32: () -> Void] = [:]
     private var pending: [(definition: GlobalHotKeyDefinition, combo: ShortcutCombo)] = []
     private var retryTimer: Timer?
@@ -248,6 +249,40 @@ final class GlobalHotKeys: ObservableObject {
         return (combo.keyLabel.lowercased(), GlobalHotKeyRules.appKitModifiers(combo.modifiers))
     }
 
+    // Carbon 快捷键在 NSMenu 跟踪期间可能被菜单事件循环吞掉。
+    // 只暂时注销已成功注册的截图组合，让菜单可以收到对应的本地按键。
+    func beginMenuCaptureKeys() -> Bool {
+        guard menuCaptureIDs.isEmpty, masterEnabled, !isSuspended else { return false }
+        for definition in definitions where Self.isMenuCaptureKey(definition.id) {
+            guard let ref = hotKeyRefs.removeValue(forKey: definition.hotKeyID) else { continue }
+            UnregisterEventHotKey(ref)
+            menuCaptureIDs.insert(definition.hotKeyID)
+        }
+        return !menuCaptureIDs.isEmpty
+    }
+
+    func endMenuCaptureKeys() {
+        guard !menuCaptureIDs.isEmpty else { return }
+        menuCaptureIDs.removeAll()
+        apply()
+    }
+
+    func menuCaptureIsFullScreen(for event: NSEvent) -> Bool? {
+        guard event.type == .keyDown, !event.isARepeat, masterEnabled, !isSuspended else { return nil }
+        let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
+        for definition in definitions where menuCaptureIDs.contains(definition.hotKeyID) {
+            guard let setting = settings[definition.id], setting.enabled,
+                  setting.combo.keyCode == event.keyCode,
+                  GlobalHotKeyRules.appKitModifiers(setting.combo.modifiers) == modifiers else { continue }
+            return definition.id == "capture.full"
+        }
+        return nil
+    }
+
+    private static func isMenuCaptureKey(_ id: String) -> Bool {
+        ["capture.area", "capture.area.f1", "capture.full", "capture.window"].contains(id)
+    }
+
     // MARK: - 修改
 
     func setMasterEnabled(_ enabled: Bool) {
@@ -352,7 +387,7 @@ final class GlobalHotKeys: ObservableObject {
                                          hotKeyID,
                                          GetApplicationEventTarget(), 0, &ref)
         if status == noErr, let ref {
-            hotKeyRefs.append(ref)
+            hotKeyRefs[definition.hotKeyID] = ref
             return .registered
         }
         return .conflict(status)
@@ -394,7 +429,7 @@ final class GlobalHotKeys: ObservableObject {
         retryTimer?.invalidate()
         retryTimer = nil
         pending.removeAll()
-        for ref in hotKeyRefs { UnregisterEventHotKey(ref) }
+        for ref in hotKeyRefs.values { UnregisterEventHotKey(ref) }
         hotKeyRefs.removeAll()
         actions.removeAll()
     }

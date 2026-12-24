@@ -18,7 +18,7 @@ struct PetDockView: View {
     @ObservedObject private var ordering = AppDockOrdering.shared
     @ObservedObject private var scroll = PetDockScroll.shared
 
-    @State private var runningApps: [ButtonConfig]
+    @State private var runningApps: [ButtonConfig] = []
     @State private var sortedApps: [ButtonConfig] = []
     @State private var sortedKey = ""
 
@@ -30,13 +30,12 @@ struct PetDockView: View {
     @State private var tooltipWork: DispatchWorkItem?
     @State private var tooltipID: String?
     @State private var refreshSpin: Double = 0
+    @State private var runningRefreshWork: DispatchWorkItem?
 
     init(size: PetSize, width: CGFloat = 0, dockOnly: Bool = false) {
         self.size = size
         self.width = width
         self.dockOnly = dockOnly
-        _runningApps = State(initialValue: PetDockFeed.apps(for: PetDockSettings.shared.source,
-                                                           configured: DeckState.shared.appButtons))
     }
 
     private var metrics: PetDockMetrics { PetDockMetrics(size: size, width: width) }
@@ -162,12 +161,6 @@ struct PetDockView: View {
                 rebuildSortedApps()
                 stats.clearLastClickedIfNotRunning()
             }
-            .onReceive(Timer.publish(every: 3, on: .main, in: .common).autoconnect()) { _ in
-                // 3 秒兜底：一次进程枚举同时喂给运行列表与「最近点击」清理
-                let running = NSWorkspace.shared.runningApplications
-                refreshRunning(running: running)
-                stats.clearLastClickedIfNotRunning(running: running)
-            }
             .onReceive(deck.$buttons) { _ in
                 refreshRunning()
                 rebuildSortedApps()
@@ -175,19 +168,15 @@ struct PetDockView: View {
             .onReceive(ordering.$revision) { _ in
                 rebuildSortedApps()
             }
-            .onReceive(settings.$source) { _ in
+            .onChange(of: settings.source) { _ in
+                refreshRunning()
                 rebuildSortedApps()
             }
-            .onReceive(NSWorkspace.shared.notificationCenter.publisher(
-                for: NSWorkspace.didTerminateApplicationNotification)) { _ in
-                // 退出（含右键菜单退出）是异步的：进程真正结束后立刻重读列表，不等 3 秒轮询。
-                refreshRunning(force: true)
+            .onDisappear {
+                cancelTooltip()
+                runningRefreshWork?.cancel()
+                runningRefreshWork = nil
             }
-            .onReceive(NSWorkspace.shared.notificationCenter.publisher(
-                for: NSWorkspace.didLaunchApplicationNotification)) { _ in
-                refreshRunning()
-            }
-            .onDisappear { cancelTooltip() }
         }
         .frame(height: dockHeight)
     }
@@ -265,16 +254,10 @@ struct PetDockView: View {
     private func quitApp(_ button: ButtonConfig, force: Bool) {
         cancelTooltip()
         PetDockTerminator.quit(bundleID: button.bundleID, force: force)
-        refreshRunning(force: true)
-        // terminate 是异步的：进程可能几秒后才真正退出，补两次刷新兜住。
-        for delay in [0.6, 1.6] {
-            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
-                PetDockCenter.shared.dockContentChanged()
-            }
-        }
+        scheduleRunningRefresh()
     }
 
-    /// 刷新格：与图标同尺寸同视觉，点击立即重读运行列表。
+    /// 刷新格：与图标同尺寸同视觉，点击后延迟重读运行列表。
     private func refreshTile(tile: CGFloat, anchorX: CGFloat) -> some View {
         let radius = tile * 0.24
         let hovered = hoveredID == Self.refreshID
@@ -334,7 +317,7 @@ struct PetDockView: View {
         cancelTooltip()
         withAnimation(.easeInOut(duration: 0.45)) { refreshSpin += 360 }
         ordering.resortNow()
-        refreshRunning(force: true)
+        scheduleRunningRefresh()
     }
 
     private func activate(_ button: ButtonConfig) {
@@ -343,15 +326,27 @@ struct PetDockView: View {
         cancelTooltip()
         DeckState.shared.perform(button)
         ordering.recordClick(bundleID: button.bundleID, currentOrder: apps)
-        refreshRunning()
+        scheduleRunningRefresh()
     }
 
-    private func refreshRunning(force: Bool = false,
-                                running: [NSRunningApplication] = NSWorkspace.shared.runningApplications) {
-        runningBundleIDs = Set(running.compactMap { $0.bundleIdentifier })
+    private func scheduleRunningRefresh() {
+        runningRefreshWork?.cancel()
+        let work = DispatchWorkItem {
+            let running = NSWorkspace.shared.runningApplications
+            refreshRunning(running: running)
+            stats.clearLastClickedIfNotRunning(running: running)
+            runningRefreshWork = nil
+        }
+        runningRefreshWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1, execute: work)
+    }
+
+    private func refreshRunning(running: [NSRunningApplication] = NSWorkspace.shared.runningApplications) {
+        let bundleIDs = Set(running.compactMap { $0.bundleIdentifier })
+        if runningBundleIDs != bundleIDs { runningBundleIDs = bundleIDs }
         guard settings.source == .runningApps else { return }
         let latest = PetDockFeed.apps(for: .runningApps, configured: deck.appButtons, running: running)
-        guard force || latest.map(\.id) != runningApps.map(\.id) else { return }
+        guard latest != runningApps else { return }
         runningApps = latest
         rebuildSortedApps()
         PetDockCenter.shared.dockContentChanged()

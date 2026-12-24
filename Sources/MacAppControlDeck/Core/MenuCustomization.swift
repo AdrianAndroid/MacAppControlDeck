@@ -9,7 +9,7 @@ final class MenuCustomization: ObservableObject {
 
     @Published private(set) var revision = 0
 
-    private let defaults = UserDefaults.standard
+    private let defaults: UserDefaults
 
     private func hiddenKey(_ moduleID: String) -> String { "menu.hidden.\(moduleID)" }
     private func orderKey(_ moduleID: String) -> String { "menu.order.\(moduleID)" }
@@ -17,17 +17,19 @@ final class MenuCustomization: ObservableObject {
     private let pinnedKey = "menu.pinned"
     private let defaultPinsKey = "menu.defaults.v1"
 
-    private init() {
-        applyDefaultPins()
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        applyDefaultPins(Self.defaultPinnedIDs, once: defaultPinsKey)
+        applyDefaultPins(["k380.open"], once: "menu.defaults.k380")
     }
 
     /// 首次运行给置顶区预置几条高频命令；之后用户自己取消也不会再加回来。
-    private func applyDefaultPins() {
-        guard !defaults.bool(forKey: defaultPinsKey) else { return }
+    private func applyDefaultPins(_ ids: [String], once key: String) {
+        guard !defaults.bool(forKey: key) else { return }
         var order = pinnedIDs()
-        for id in Self.defaultPinnedIDs where !order.contains(id) { order.append(id) }
+        for id in ids where !order.contains(id) { order.append(id) }
         defaults.set(order, forKey: pinnedKey)
-        defaults.set(true, forKey: defaultPinsKey)
+        defaults.set(true, forKey: key)
     }
 
     private static let defaultPinnedIDs: [String] = [

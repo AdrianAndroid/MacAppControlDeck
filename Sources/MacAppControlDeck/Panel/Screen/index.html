@@ -1214,9 +1214,12 @@
   var screenEventRevision = parseInt(queryParam('rev'), 10) || 0;
   var eventRevisionPrimed = queryParam('rev') !== '';
 
+  function macEpochMilliseconds() {
+    return macEpochSeconds * 1000 + (Date.now() - macFetchedAt);
+  }
+
   function macWall() {
-    var ms = (macEpochSeconds + macOffsetMinutes * 60) * 1000 + (Date.now() - macFetchedAt);
-    return new Date(ms);
+    return new Date(macEpochMilliseconds() + macOffsetMinutes * 60000);
   }
 
   // 供胶囊模块复用同一套「Mac 墙钟」口径
@@ -1231,7 +1234,7 @@
     var lastSecond = -1;
     function now() { return macWall(); }
     function ms() { return macWall().getTime(); }
-    function epoch() { return ms() / 1000; }
+    function epoch() { return macEpochMilliseconds() / 1000; }
     /* 任意绝对时间 → 同一套「Mac 墙钟」字段（用 UTC getter 读即为 Mac 本地时间） */
     function wallOf(value) {
       var t = (value instanceof Date) ? value.getTime() : value;
@@ -2017,6 +2020,8 @@
   var cd = null;
   var cdTickTimer = null;
   var cdRotateTimer = null;
+  var cdLoading = false;
+  var cdNextFetchAt = 0;
   var cdSceneKey = '';
   var cdLayerOn = 1;
   var cdLastBucket = null;
@@ -2191,7 +2196,7 @@
     var remaining = cd.countUp
       ? nowEpoch - cd.targetEpoch
       : cd.targetEpoch - nowEpoch;
-    if (remaining < 0) { loadCountdown(); return; }
+    if (remaining < 0) { loadCountdown(); }
     timeEl.textContent = cdDuration(remaining, cd.showSeconds);
     petUpdateCountdownRemain();
   }
@@ -2264,11 +2269,17 @@
   }
 
   function loadCountdown() {
+    var now = performance.now();
+    if (cdLoading || now < cdNextFetchAt) { return; }
+    cdLoading = true;
+    cdNextFetchAt = now + 1000;
     fetch('/api/screen/countdown', { cache: 'no-store' }).then(function (response) {
       if (!response.ok) { throw new Error('HTTP ' + response.status); }
       return response.json();
     }).then(applyCountdown).catch(function () {
       applyCountdown(null);
+    }).finally(function () {
+      cdLoading = false;
     });
   }
 

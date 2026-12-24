@@ -1,7 +1,7 @@
 import Foundation
 
 enum PanelHTML {
-    static let version = "2026-12-21.1"
+    static let version = "2026-12-24.1"
     static let content = """
     <!DOCTYPE html>
     <html lang="zh-CN">
@@ -640,9 +640,6 @@ enum PanelHTML {
         setTimeout(()=>{ const st=q.el&&q.el.querySelector('.state'); if(st && !q.running && !q.items.length && !st.classList.contains('fail')) { st.textContent=''; fitShortcutContent(); } }, 2600);
       }
 
-      function anyRunning(){ return [...queues.values()].some(q=>q.running || q.items.length); }
-
-
       function showPair(){ pairEl.classList.add('show'); mainEl.classList.remove('show'); token&&localStorage.removeItem('deck_token'); token=null; }
 
       async function doPair(){
@@ -669,8 +666,24 @@ enum PanelHTML {
       if(window.visualViewport) window.visualViewport.addEventListener('resize',()=>scheduleLayout(120));
       if(document.fonts && document.fonts.ready) document.fonts.ready.then(()=>scheduleLayout(0));
 
-      document.addEventListener('visibilitychange',()=>{ if(!document.hidden){ checkPanelVersion(); checkHealth().then(ok=>{ if(ok||token) loadButtons(); }); } });
-      setInterval(()=>{ checkHealth().then(ok=>{ if(ok&&token&&!anyRunning()) loadButtons(); }); },2000);
+      let refreshingPanelData=false;
+      async function refreshPanelData(){
+        if(refreshingPanelData) return;
+        refreshingPanelData=true;
+        try {
+          checkPanelVersion();
+          const connected=await checkHealth();
+          if(token&&(connected||!lastButtonsKey)) await loadButtons();
+        } finally {
+          refreshingPanelData=false;
+        }
+      }
+      function refreshVisiblePanel(){
+        if(!document.hidden) refreshPanelData();
+      }
+      document.addEventListener('visibilitychange',refreshVisiblePanel);
+      window.addEventListener('online',refreshVisiblePanel);
+      window.addEventListener('offline',()=>setStatus('Mac 未连接','err'));
 
       async function checkPanelVersion(){
         try{
@@ -686,13 +699,9 @@ enum PanelHTML {
       }
 
       (async function init(){
-        checkPanelVersion();
-        await checkHealth();
-        if(token){
-          mainEl.classList.add('show');
-          await loadButtons();
-          return;
-        }
+        if(token) mainEl.classList.add('show');
+        await refreshPanelData();
+        if(token) return;
         showPair();
         // 设置页二维码：/panel/?v=...&pair=123456 扫码后自动配对，免手输。
         let autoCode='';
