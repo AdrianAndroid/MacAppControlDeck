@@ -16,6 +16,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ModuleRegistry.shared.register(PetModule.shared)
         ModuleRegistry.shared.register(SystemToolModule.shared)
         ModuleRegistry.shared.register(K380Module.shared)
+        ModuleRegistry.shared.register(ClashShareModule.shared)
         GlobalHotKeys.shared.install()
         MenuBarController.shared.install()
         // 自动升级最后启动：菜单栏先就绪，Sparkle 的后台检查弹窗才不会压在空状态上。
@@ -33,6 +34,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let tab = SettingsDeepLink.tab(from: url) else { continue }
             if launchFinished {
                 MenuBarController.shared.openSettings(tab: tab)
+                // 深链带 ?open=1 时直接弹分享窗口，便于脚本/快捷指令一键出码。
+                let wantsShare = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.contains { $0.name == "open" && $0.value == "1" } == true
+                if tab == .clashShare, wantsShare {
+                    ClashShareModule.shared.openShareWindow()
+                }
             } else {
                 pendingSettingsTab = tab
             }
@@ -83,6 +90,7 @@ enum SettingsDeepLink {
         case "devices": return .devices
         case "remote", "service": return .remoteService
         case "screen": return .screen
+        case "clashshare", "clash", "clashqr": return .clashShare
         case "about": return .about
         default: return nil
         }

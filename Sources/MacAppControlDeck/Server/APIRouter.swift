@@ -123,6 +123,11 @@ final class APIRouter {
             return .error("bad-host", message: "拒绝的请求来源", status: 403)
         }
 
+        // Clash 接入：会话式限时分享，未开启会话时一律 404。
+        if request.method == "GET", path.hasPrefix("/clash/s/") {
+            return await handleClashSubscription(path: path)
+        }
+
         switch (request.method, path) {
         case ("GET", "/api/panel-version"):
             struct PanelVersion: Codable { let version: String }
@@ -212,6 +217,27 @@ final class APIRouter {
         default:
             return handleStatic(path: path)
         }
+    }
+
+    /// Clash 接入：只有存在活动分享会话且 token 一致时才返回配置。
+    /// 未开启、已结束、token 不匹配都返回同一个 404，不向外区分原因。
+    private func handleClashSubscription(path: String) async -> HTTPResponse {
+        var token = String(path.dropFirst("/clash/s/".count))
+        if token.hasSuffix(".yaml") { token.removeLast(".yaml".count) }
+        let authorized = await MainActor.run { ClashShareSession.shared.authorize(token: token) }
+        guard authorized else {
+            return .error("not-found", message: "未找到该资源", status: 404)
+        }
+        // 每次请求实时生成：server 永远取这一刻的局域网 IP，端口取 Clash Verge 运行时配置。
+        let config = ClashConfigProbe.load()
+        let host = LANAddress.localIPv4() ?? "127.0.0.1"
+        let yaml = ClashProfileBuilder.build(host: host, config: config)
+        await MainActor.run { ClashShareSession.shared.registerDownload() }
+        var response = HTTPResponse(status: 200,
+                                    contentType: "text/yaml; charset=utf-8",
+                                    body: Data(yaml.utf8))
+        response.headers["Cache-Control"] = "no-store, must-revalidate"
+        return response
     }
 
     private func normalizedPath(_ rawPath: String) -> String {

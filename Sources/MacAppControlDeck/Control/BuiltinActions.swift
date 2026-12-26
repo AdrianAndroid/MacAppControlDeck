@@ -22,6 +22,7 @@ enum BuiltinActions {
         Preset(id: "sketch.open", name: "打开 UI 草图", symbol: "✎"),
         Preset(id: "calendar.open", name: "打开万年历", symbol: "▦"),
         Preset(id: "screen.open", name: "打开副屏", symbol: "🖥"),
+        Preset(id: "clashShare.open", name: "打开 Clash 接入", symbol: "🔗"),
         Preset(id: "pet.open", name: "打开桌面宠物", symbol: "🐾"),
         Preset(id: "update.check", name: "检查更新", symbol: "↑"),
         Preset(id: "k380.open", name: "打开 K380 功能键恢复", symbol: "⌨"),
@@ -61,6 +62,7 @@ enum BuiltinActions {
             case "sketch.open": SketchModule.shared.openBoard()
             case "calendar.open": CalendarModule.shared.open()
             case "screen.open": DeckState.shared.openScreenInBrowser()
+            case "clashShare.open": ClashShareModule.shared.openShareWindow()
             case "pet.open": PetModule.shared.open()
             case "update.check": UpdateController.shared.checkForUpdates()
             case "k380.open": K380Module.shared.restore()

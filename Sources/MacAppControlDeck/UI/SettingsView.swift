@@ -18,6 +18,7 @@ enum SettingsTab: Hashable {
     case buttons
     case devices
     case remoteService
+    case clashShare
     case about
 }
 
@@ -40,6 +41,7 @@ struct SettingsView: View {
                 Section("电脑控制") {
                     sidebarRow(.remoteService, "服务", "network")
                     sidebarRow(.screen, "副屏", "rectangle.on.rectangle")
+                    sidebarRow(.clashShare, "Clash 接入", "qrcode")
                     sidebarRow(.buttons, "按钮", "square.grid.2x2")
                     sidebarRow(.devices, "设备", "iphone")
                 }
@@ -110,6 +112,8 @@ struct SettingsView: View {
             DevicesSettingsView()
         case .remoteService:
             RemoteServiceSettingsView()
+        case .clashShare:
+            ClashShareModule.shared.settingsView()
         case .about:
             AboutSettingsView()
         }
